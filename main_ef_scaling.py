@@ -40,10 +40,10 @@ def get_formula_latex(name: str) -> str:
         )
     if name == "2026 O,L OLS":
         return (
-            r"\delta_\text{2026 O,L OLS} = 10^{-4.31\pm0.03}"
-            r"\left(\frac{\beta_n}{l_i}\right)^{0.25\pm0.02}"
-            r"\,|I_p|^{-0.97\pm0.02}\,R_0^{1.88\pm0.04}"
-            r"\,n_e^{0.77\pm0.02}\,|B_T|^{0.20\pm0.03}"
+            r"\delta_\text{2026 O,L OLS} = 10^{-4.31\pm0.09}"
+            r"\left(\frac{\beta_n}{l_i}\right)^{0.25\pm0.08}"
+            r"\,|I_p|^{-0.97\pm0.08}\,R_0^{1.88\pm0.16}"
+            r"\,n_e^{0.77\pm0.08}\,|B_T|^{0.19\pm0.09}"
         )
     if name == "2020 O,L,H WLS":
         return (
@@ -73,12 +73,12 @@ SCALINGS = {
         "BT_exp":   ( 0.30, 0.10),
     },
     "2026 O,L OLS": {
-        "C":        (-4.31, 0.03),
-        "bnli_exp": ( 0.25, 0.02),
-        "ip_exp":   (-0.97, 0.02),
-        "R_exp":    ( 1.88, 0.04),
-        "ne_exp":   ( 0.77, 0.02),
-        "BT_exp":   ( 0.20, 0.03),
+        "C":        (-4.31, 0.09),
+        "bnli_exp": ( 0.25, 0.08),
+        "ip_exp":   (-0.97, 0.08),
+        "R_exp":    ( 1.88, 0.16),
+        "ne_exp":   ( 0.77, 0.08),
+        "BT_exp":   ( 0.19, 0.09),
     },
     "2020 O,L,H WLS": {
         "C":        (-3.62, 0.04),

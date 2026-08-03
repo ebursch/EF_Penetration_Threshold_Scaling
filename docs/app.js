@@ -602,8 +602,8 @@ function _showPlotImage(dataUrl) {
 
 const BUILTIN_SCALINGS = {
   "2026 O,L OLS": {
-    C:[-4.31,0.03], bnli:[0.25,0.02], ip:[-0.97,0.02],
-    R:[1.88,0.04],  ne:[0.77,0.02],   BT:[0.20,0.03],
+    C:[-4.31,0.09], bnli:[0.25,0.08], ip:[-0.97,0.08],
+    R:[1.88,0.16],  ne:[0.77,0.08],   BT:[0.19,0.09],
   },
   "2026 O,L WLS": {
     C:[-4.26,0.09], bnli:[0.13,0.06], ip:[-1.01,0.07],
@@ -977,7 +977,7 @@ function formulaLatex(name) {
   if (name === "2026 O,L WLS")
     return `\\delta_{\\text{2026 O,L WLS}} = 10^{-4.26\\pm0.09}\\left(\\frac{\\beta_n}{l_i}\\right)^{0.13\\pm0.06}\\,|I_p|^{-1.01\\pm0.07}\\,R_0^{1.57\\pm0.15}\\,n_e^{0.56\\pm0.08}\\,|B_T|^{0.30\\pm0.10}`;
   if (name === "2026 O,L OLS")
-    return `\\delta_{\\text{2026 O,L OLS}} = 10^{-4.31\\pm0.03}\\left(\\frac{\\beta_n}{l_i}\\right)^{0.25\\pm0.02}\\,|I_p|^{-0.97\\pm0.02}\\,R_0^{1.88\\pm0.04}\\,n_e^{0.77\\pm0.02}\\,|B_T|^{0.20\\pm0.03}`;
+    return `\\delta_{\\text{2026 O,L OLS}} = 10^{-4.31\\pm0.09}\\left(\\frac{\\beta_n}{l_i}\\right)^{0.25\\pm0.08}\\,|I_p|^{-0.97\\pm0.08}\\,R_0^{1.88\\pm0.16}\\,n_e^{0.77\\pm0.08}\\,|B_T|^{0.19\\pm0.09}`;
   if (name === "2020 O,L,H WLS")
     return `\\delta_{\\text{2020 O,L,H WLS}} = 10^{-3.62\\pm0.04}\\,n_e^{0.53\\pm0.06}\\,B_T^{-0.95\\pm0.07}\\,R_0^{0.14\\pm0.08}\\left(\\frac{\\beta_n}{l_i}\\right)^{-0.19\\pm0.05}\\,|I_p|^{0.00\\pm0.00}`;
   if (name === "2020 O,L WLS")
