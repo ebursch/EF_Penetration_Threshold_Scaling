@@ -9,8 +9,22 @@ Users can either enter single values manually or upload a CSV file with
 columns: n_e, B_T, beta_n, l_i, R_0, I_p. Results are displayed in a
 table and can be exported to CSV.
 
-2026 Scalings from E.M. Bursch et al 2026 Submitted to PPCF
-2020 Scalings from N.C. Logan et al 2020 Plasma Phys. Control. Fusion 62 084001
+Scalings (please cite both when using this tool):
+  2026 O,L OLS / WLS -- E.M. Bursch et al 2026, "Improved n = 1 empirical error
+      field penetration threshold scaling with Ohmic and L-mode conventional
+      tokamak plasma discharges", Plasma Phys. Control. Fusion 68 105004,
+      doi:10.1088/1361-6587/aea7d6 (arXiv:2604.27317), Eqs. 7 and 8.
+  2020 O,L,H WLS / O,L WLS -- N.C. Logan et al 2020, "Robustness of the tokamak
+      error field correction tolerance scaling", Plasma Phys. Control. Fusion
+      62 084001, doi:10.1088/1361-6587/ab9a12.
+  2017 / 2010 ITER basis (n = 1; beta_N, not beta_N/l_i) -- ITER EF physics
+      bases of J.-K. Park et al (ITER IDM 3VUEES, UMLSUW) as published in
+      I. Bandyopadhyay et al 2025, "MHD, disruptions and control physics:
+      Chapter 4 ...", Nucl. Fusion 65 103001, Sec. 2.4.4.2,
+      doi:10.1088/1741-4326/ade7a0.
+  2020 n=2 O,L WLS / O,L,-C WLS (n = 2) -- N.C. Logan et al 2020, "Empirical
+      scaling of the n = 2 error field penetration threshold in tokamaks",
+      Nucl. Fusion 60 086010, Table 1, doi:10.1088/1741-4326/ab94f8.
 """
 import tkinter as tk
 from tkinter import messagebox, ttk, filedialog, simpledialog
@@ -37,10 +51,11 @@ SAVED_SCALINGS_FILE = os.path.join(
 )
 
 # ── Exponent editor constants ────────────────────────────
-EXP_KEYS = ["C", "bnli_exp", "ip_exp", "R_exp", "ne_exp", "BT_exp"]
+EXP_KEYS = ["C", "bnli_exp", "bn_exp", "ip_exp", "R_exp", "ne_exp", "BT_exp"]
 EXP_LABELS = {
     "C":        "C (log₁₀)",
     "bnli_exp": "β_n/l_i exp",
+    "bn_exp":   "β_n exp",
     "ip_exp":   "|I_p| exp",
     "R_exp":    "R₀ exp",
     "ne_exp":   "n_e exp",
@@ -50,63 +65,47 @@ EXP_LABELS = {
 # Built-in scaling names that may never be overwritten or deleted
 BUILTIN_SCALING_NAMES = {
     "2026 O,L WLS", "2026 O,L OLS",
-    "2020 O,L,H WLS", "2020 O,L WLS", "Custom",
+    "2020 O,L,H WLS", "2020 O,L WLS",
+    "2017 ITER basis", "2010 ITER basis",
+    "2020 n=2 O,L WLS", "2020 n=2 O,L,-C WLS", "Custom",
+}
+
+
+_TERM_LATEX = {
+    "bnli_exp": r"\left(\frac{\beta_n}{l_i}\right)",
+    "bn_exp":   r"\beta_n",
+    "ip_exp":   r"|I_p|",
+    "R_exp":    r"R_0",
+    "ne_exp":   r"n_e",
+    "BT_exp":   r"|B_T|",
 }
 
 
 def get_formula_latex(name: str) -> str:
-    # Any scaling not hard-coded below gets dynamic LaTeX from SCALINGS dict
-    if name in SCALINGS and name not in {
-        "2026 O,L WLS", "2026 O,L OLS", "2020 O,L,H WLS", "2020 O,L WLS"
-    }:
-        p = SCALINGS[name]
-        C_v, C_u = p["C"]
-        bnli_v, bnli_u = p["bnli_exp"]
-        ip_v, ip_u = p["ip_exp"]
-        R_v, R_u = p["R_exp"]
-        ne_v, ne_u = p["ne_exp"]
-        BT_v, BT_u = p["BT_exp"]
-        safe = name.replace("_", r"\_")
-        return (
-            r"\delta_\text{" + safe + r"} = 10^{"
-            + f"{C_v:g}" + r"\pm" + f"{C_u:g}" + r"}"
-            r"\left(\frac{\beta_n}{l_i}\right)^{"
-            + f"{bnli_v:g}" + r"\pm" + f"{bnli_u:g}" + r"}"
-            r"\,|I_p|^{" + f"{ip_v:g}" + r"\pm" + f"{ip_u:g}" + r"}"
-            r"\,R_0^{" + f"{R_v:g}" + r"\pm" + f"{R_u:g}" + r"}"
-            r"\,n_e^{" + f"{ne_v:g}" + r"\pm" + f"{ne_u:g}" + r"}"
-            r"\,|B_T|^{" + f"{BT_v:g}" + r"\pm" + f"{BT_u:g}" + r"}"
-        )
-    if name == "2026 O,L WLS":
-        return (
-            r"\delta_\text{2026 O,L WLS} = 10^{-4.26\pm0.09}"
-            r"\left(\frac{\beta_n}{l_i}\right)^{0.13\pm0.06}"
-            r"\,|I_p|^{-1.01\pm0.07}\,R_0^{1.57\pm0.15}"
-            r"\,n_e^{0.56\pm0.08}\,|B_T|^{0.30\pm0.10}"
-        )
-    if name == "2026 O,L OLS":
-        return (
-            r"\delta_\text{2026 O,L OLS} = 10^{-4.31\pm0.09}"
-            r"\left(\frac{\beta_n}{l_i}\right)^{0.25\pm0.08}"
-            r"\,|I_p|^{-0.97\pm0.08}\,R_0^{1.88\pm0.16}"
-            r"\,n_e^{0.77\pm0.08}\,|B_T|^{0.19\pm0.09}"
-        )
-    if name == "2020 O,L,H WLS":
-        return (
-            r"\delta_\text{2020 O,L,H WLS} = 10^{-3.62\pm0.04}"
-            r"\,n_e^{0.53\pm0.06}\,B_T^{-0.95\pm0.07}"
-            r"\,R_0^{0.14\pm0.08}"
-            r"\left(\frac{\beta_n}{l_i}\right)^{-0.19\pm0.05}"
-            r"\,|I_p|^{0.00\pm0.00}"
-        )
-    if name == "2020 O,L WLS":
-        return (
-            r"\delta_\text{2020 O,L WLS} = 10^{-3.46\pm0.05}"
-            r"\,n_e^{0.64\pm0.06}\,B_T^{-1.14\pm0.08}"
-            r"\,R_0^{0.20\pm0.07}"
-            r"\left(\frac{\beta_n}{l_i}\right)^{0.15\pm0.07}"
-            r"\,|I_p|^{0.00\pm0.00}"
-        )
+    """Formula built from SCALINGS, so it always shows the exponents in use.
+
+    Terms fixed at 0 +- 0 are left out; a coefficient quoted without an
+    uncertainty is shown as A x 10^k, as published.
+    """
+    p = SCALINGS.get(name)
+    if not p:
+        return r"\delta"
+    num = lambda v: f"{v:.2f}" if round(v, 2) == v else f"{v:g}"  # noqa: E731
+    c_v, c_u = p["C"]
+    if c_u == 0:
+        mant, exp = f"{10.0 ** c_v:.2e}".split("e")
+        out = rf"{mant}\times10^{{{int(exp)}}}"
+    else:
+        out = rf"10^{{{num(c_v)}\pm{num(c_u)}}}"
+    for key in ("bnli_exp", "bn_exp", "ip_exp", "R_exp", "ne_exp", "BT_exp"):
+        v, u = p.get(key, (0.0, 0.0))
+        if v == 0 and u == 0:
+            continue
+        out += rf"\,{_TERM_LATEX[key]}^{{{num(v)}\pm{num(u)}}}"
+    # \mathrm (not \text, which older matplotlib mathtext lacks); escape
+    # underscores and keep spaces.
+    safe = name.replace("_", r"\_").replace(" ", r"\ ")
+    return rf"\delta_{{\mathrm{{{safe}}}}} = " + out
 
 
 SCALINGS = {
@@ -114,6 +113,7 @@ SCALINGS = {
         "C":        (-4.26, 0.09),
         "bnli_exp": ( 0.13, 0.06),
         "ip_exp":   (-1.01, 0.07),
+        "bn_exp":   ( 0.00, 0.00),
         "R_exp":    ( 1.57, 0.15),
         "ne_exp":   ( 0.56, 0.08),
         "BT_exp":   ( 0.30, 0.10),
@@ -122,6 +122,7 @@ SCALINGS = {
         "C":        (-4.31, 0.09),
         "bnli_exp": ( 0.25, 0.08),
         "ip_exp":   (-0.97, 0.08),
+        "bn_exp":   ( 0.00, 0.00),
         "R_exp":    ( 1.88, 0.16),
         "ne_exp":   ( 0.77, 0.08),
         "BT_exp":   ( 0.19, 0.09),
@@ -133,6 +134,7 @@ SCALINGS = {
         "R_exp":    ( 0.14, 0.08),
         "bnli_exp": (-0.19, 0.05),
         "ip_exp":   ( 0.00, 0.00),
+        "bn_exp":   ( 0.00, 0.00),
     },
     "2020 O,L WLS": {
         "C":        (-3.46, 0.05),
@@ -141,6 +143,48 @@ SCALINGS = {
         "R_exp":    ( 0.20, 0.07),
         "bnli_exp": ( 0.15, 0.07),
         "ip_exp":   ( 0.00, 0.00),
+        "bn_exp":   ( 0.00, 0.00),
+    },
+    # ITER EF physics bases quoted in Bandyopadhyay et al 2025 NF 65 103001
+    # Sec. 2.4.4.2: delta = A x 1e-4 n_e^a B_T^b R_0^c beta_N^d (beta_N, not
+    # beta_N/l_i). A has no quoted uncertainty, so C = log10(A x 1e-4) is fixed.
+    "2017 ITER basis": {
+        "C":        (-4.3468, 0.0),
+        "ne_exp":   ( 1.40, 0.13),
+        "BT_exp":   (-1.80, 0.16),
+        "R_exp":    ( 0.81, 0.24),
+        "bn_exp":   (-0.86, 0.14),
+        "bnli_exp": ( 0.00, 0.00),
+        "ip_exp":   ( 0.00, 0.00),
+    },
+    "2010 ITER basis": {
+        "C":        (-4.1487, 0.0),
+        "ne_exp":   ( 1.30, 0.10),
+        "BT_exp":   (-2.00, 0.11),
+        "R_exp":    ( 0.93, 0.31),
+        "bn_exp":   (-0.69, 0.18),
+        "bnli_exp": ( 0.00, 0.00),
+        "ip_exp":   ( 0.00, 0.00),
+    },
+    # n = 2: Logan et al 2020 Nucl. Fusion 60 086010, Table 1 (weighted least
+    # squares). "-C" excludes the COMPASS data and has no size term.
+    "2020 n=2 O,L WLS": {
+        "C":        (-3.36, 0.06),
+        "ne_exp":   ( 1.07, 0.09),
+        "BT_exp":   (-1.52, 0.20),
+        "R_exp":    ( 1.46, 0.09),
+        "bnli_exp": ( 0.36, 0.11),
+        "ip_exp":   ( 0.00, 0.00),
+        "bn_exp":   ( 0.00, 0.00),
+    },
+    "2020 n=2 O,L,-C WLS": {
+        "C":        (-2.98, 0.05),
+        "ne_exp":   ( 0.93, 0.08),
+        "BT_exp":   (-1.28, 0.15),
+        "R_exp":    ( 0.00, 0.00),
+        "bnli_exp": ( 0.41, 0.08),
+        "ip_exp":   ( 0.00, 0.00),
+        "bn_exp":   ( 0.00, 0.00),
     },
 }
 
@@ -149,6 +193,7 @@ SCALINGS["Custom"] = dict(SCALINGS["2026 O,L OLS"])
 
 PARAM_KEY_MAP = {
     "bnli_exp": "beta_n_l_i",
+    "bn_exp":   "beta_n",
     "ip_exp":   "I_p",
     "R_exp":    "R_0",
     "ne_exp":   "n_e",
@@ -187,7 +232,9 @@ def _scaling_to_serialisable(params: dict) -> dict:
 
 def _scaling_from_serialisable(raw: dict) -> dict:
     """Convert {key: [val, unc], …} → {key: (val, unc), …}."""
-    return {k: tuple(v) for k, v in raw.items()}
+    params = {k: tuple(v) for k, v in raw.items()}
+    params.setdefault("bn_exp", (0.0, 0.0))   # saved before the beta_N term existed
+    return params
 
 
 def load_saved_scalings_into_app():
@@ -207,7 +254,7 @@ def load_saved_scalings_into_app():
 
 def refresh_scaling_dropdown():
     """Rebuild the dropdown values list to include any user-saved scalings."""
-    builtin = ["2026 O,L OLS", "2026 O,L WLS", "2020 O,L,H WLS", "2020 O,L WLS"]
+    builtin = [k for k in SCALINGS if k in BUILTIN_SCALING_NAMES and k != "Custom"]
     user = sorted(k for k in SCALINGS if k not in BUILTIN_SCALING_NAMES)
     scaling_dropdown["values"] = builtin + user + ["Custom"]
 
@@ -416,7 +463,7 @@ def monte_carlo_threshold(test_dict, scaling_title,
         work["beta_n_l_i"] = work["beta_n"] / work["l_i"]
 
     if dist == "flat":
-        rands = np.random.rand(length, nsample)
+        rands = 2.0 * np.random.rand(length, nsample) - 1.0   # uniform within ±1σ
     elif dist == "normal":
         rands = np.random.randn(length, nsample)
     elif dist == "normal truncated":
@@ -814,7 +861,10 @@ def update_formula(event=None):
 
 root = tk.Tk()
 root.title("Error Field Penetration Threshold Calculator (Monte Carlo)")
-root.state("zoomed")
+try:
+    root.state("zoomed")              # Windows / macOS
+except tk.TclError:
+    root.attributes("-zoomed", True)  # X11
 # ── Mode selection ───────────────────────────────────────
 mode_frame = tk.LabelFrame(root, text="Input Mode", padx=8, pady=4)
 mode_frame.grid(row=0, column=0, columnspan=3, sticky="ew", padx=6, pady=4)
@@ -929,7 +979,7 @@ tk.Label(settings_frame, text="Scaling").grid(row=0, column=0, sticky="e", padx=
 scaling_var = tk.StringVar(value="2026 O,L OLS")
 scaling_dropdown = ttk.Combobox(
     settings_frame, textvariable=scaling_var,
-    values=["2026 O,L OLS", "2026 O,L WLS", "2020 O,L,H WLS", "2020 O,L WLS", "Custom"],
+    values=[k for k in SCALINGS if k in BUILTIN_SCALING_NAMES and k != "Custom"] + ["Custom"],
     state="readonly", width=20)
 scaling_dropdown.grid(row=0, column=1, padx=4, pady=2)
 scaling_dropdown.bind("<<ComboboxSelected>>", on_scaling_selected)

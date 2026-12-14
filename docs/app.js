@@ -290,7 +290,7 @@ function _renderStatsPanel() {
       DEFAULT_HEX_PALETTE[i % DEFAULT_HEX_PALETTE.length]
     );
     const labelHtml =
-      `<span class="ps-trace-color" style="background:${color}"></span>${labelText}`;
+      `<span class="ps-trace-color" style="background:${color}"></span>${escHtml(labelText)}`;
     let row = `<td>${labelHtml}</td>`
             + `<td>${fmtE(t.deltaNom, 3)}</td>`
             + `<td>${fmtE(t.psigL, 3)}</td>`
@@ -355,6 +355,8 @@ const DEFAULT_PS = {
   grid: false, gridColor: "#dddddd", gridAlpha: 0.5, gridStyle: "-",
   // Lines & markers
   showNomLine: true, showSigmaLines: true,
+  // Vertical nominal / bound lines on the δ-distribution (PDF / CDF) plot.
+  showVLines: false,
   lineWidth: 1.4, nomLineWidth: 2.0, nomLineStyle: "-",
   sigLineWidth: 1.2, sigLineStyle: "--",
   fillOpacity: 0.20,
@@ -428,6 +430,7 @@ function readPlotSettings() {
     sigLineStyle:  _vS("ps_sigLineStyle") || "--",
     showNomLine:   _vB("ps_showNomLine", true),
     showSigmaLines:_vB("ps_showSigmaLines", true),
+    showVLines:    _vB("ps_showVLines", false),
     fillOpacity:   _vF("ps_fillOpacity", 0.20),
     marker:        _vS("ps_marker") || "o",
     markerSize:    _vF("ps_markerSize", 5.5),
@@ -447,9 +450,10 @@ function readPlotSettings() {
     tightLayout:   _vB("ps_tightLayout", true),
     normalizePdf:  _vB("ps_normalizePdf", true),
     stackHspace:   _vF("ps_stackHspace", 0.12),
-    overlapColor:  _vS("ps_overlapColor") || "#2e8b57",
-    overlapWidth:  _vF("ps_overlapWidth", 1.6),
-    overlapStyle:  _vS("ps_overlapStyle") || ":",
+    showCdf:       !!plotSettings.showCdf,
+    overlapColor:  _vS("ps_overlapColor") || DEFAULT_PS.overlapColor,
+    overlapWidth:  _vF("ps_overlapWidth", DEFAULT_PS.overlapWidth),
+    overlapStyle:  _vS("ps_overlapStyle") || DEFAULT_PS.overlapStyle,
     // Per-trace overrides are managed by the inline editor — preserve them.
     colorOverrides: { ...(plotSettings.colorOverrides || {}) },
     labelOverrides: { ...(plotSettings.labelOverrides || {}) },
@@ -488,6 +492,7 @@ function writePlotSettings(ps) {
   _setV("ps_sigLineStyle",  ps.sigLineStyle);
   _setC("ps_showNomLine",   ps.showNomLine);
   _setC("ps_showSigmaLines",ps.showSigmaLines);
+  _setC("ps_showVLines",    ps.showVLines);
   _setV("ps_fillOpacity",   ps.fillOpacity);
   _setV("ps_marker",        ps.marker);
   _setV("ps_markerSize",    ps.markerSize);
@@ -529,8 +534,10 @@ function resetPlotSettings() {
     width: plotSettings.width,
     height: plotSettings.height,
     xMin: plotSettings.xMin, xMax: plotSettings.xMax,
-    yMin: plotSettings.yMin, yMax: plotSettings.yMax,
+    xTickFormat: plotSettings.xTickFormat,
+    yLimits: plotSettings.yLimits, yTickFormats: plotSettings.yTickFormats,
     limitsKind: plotSettings.limitsKind,
+    showCdf: plotSettings.showCdf,
   };
   plotSettings = { ...JSON.parse(JSON.stringify(DEFAULT_PS)), ...keep };
   writePlotSettings(plotSettings);
@@ -560,7 +567,7 @@ async function ensurePyodide() {
     _setPlotBusy("Loading numpy + matplotlib…");
     await py.loadPackage(["numpy", "matplotlib"]);
     _setPlotBusy("Loading plot engine…");
-    const src = await (await fetch("plot_engine.py?v=3")).text();
+    const src = await (await fetch("plot_engine.py?v=5")).text();
     py.FS.writeFile("/tmp/plot_engine.py", src);
     py.runPython("import sys; sys.path.insert(0, '/tmp'); import plot_engine");
     _pyodide = py;
@@ -600,34 +607,105 @@ function _showPlotImage(dataUrl) {
 
 // ─────────────────── Scalings ────────────────────────────
 
+// Published fits. Each exponent is [value, standard error]; a term the fit
+// does not use is [0, 0]. `n` is the toroidal mode number the fit applies to
+// and `ref` keys into REFERENCES. Terms (EXP_ORDER):
+//   C = log10 coefficient, bnli = β_n/l_i (ITPA overlap fits),
+//   bn = β_N alone (ITER bases), ip = |I_p|, R = R_0, ne = n_e, BT = |B_T|.
+const Z = [0, 0];
 const BUILTIN_SCALINGS = {
-  "2026 O,L OLS": {
-    C:[-4.31,0.09], bnli:[0.25,0.08], ip:[-0.97,0.08],
-    R:[1.88,0.16],  ne:[0.77,0.08],   BT:[0.19,0.09],
-  },
+  // Bursch et al 2026 PPCF 68 105004, Eqs. 8 (WLS) and 7 (OLS)
   "2026 O,L WLS": {
-    C:[-4.26,0.09], bnli:[0.13,0.06], ip:[-1.01,0.07],
+    n: 1, ref: "bursch2026",
+    C:[-4.26,0.09], bnli:[0.13,0.06], bn:Z, ip:[-1.01,0.07],
     R:[1.57,0.15],  ne:[0.56,0.08],   BT:[0.30,0.10],
   },
+  "2026 O,L OLS": {
+    n: 1, ref: "bursch2026",
+    C:[-4.31,0.09], bnli:[0.25,0.08], bn:Z, ip:[-0.97,0.08],
+    R:[1.88,0.16],  ne:[0.77,0.08],   BT:[0.19,0.09],
+  },
+  // Logan et al 2020 PPCF 62 084001
   "2020 O,L,H WLS": {
-    C:[-3.62,0.04], bnli:[-0.19,0.05], ip:[0.00,0.00],
+    n: 1, ref: "logan2020",
+    C:[-3.62,0.04], bnli:[-0.19,0.05], bn:Z, ip:Z,
     R:[0.14,0.08],  ne:[0.53,0.06],    BT:[-0.95,0.07],
   },
   "2020 O,L WLS": {
-    C:[-3.46,0.05], bnli:[0.15,0.07], ip:[0.00,0.00],
+    n: 1, ref: "logan2020",
+    C:[-3.46,0.05], bnli:[0.15,0.07], bn:Z, ip:Z,
     R:[0.20,0.07],  ne:[0.64,0.06],   BT:[-1.14,0.08],
+  },
+  // ITER EF physics bases as quoted in Bandyopadhyay et al 2025 NF 65 103001,
+  // Sec. 2.4.4.2: δ = A×10⁻⁴ n_e^αn B_T^αB R_0^αR β_N^αβ (n_e in 10¹⁹ m⁻³).
+  // A is quoted without an uncertainty, so C = log10(A×10⁻⁴) is held fixed.
+  "2017 ITER basis": {
+    n: 1, ref: "iter2025",
+    C:[-4.3468,0], bnli:Z, bn:[-0.86,0.14], ip:Z,
+    R:[0.81,0.24],  ne:[1.4,0.13],  BT:[-1.8,0.16],
+  },
+  "2010 ITER basis": {
+    n: 1, ref: "iter2025",
+    C:[-4.1487,0], bnli:Z, bn:[-0.69,0.18], ip:Z,
+    R:[0.93,0.31],  ne:[1.3,0.10],  BT:[-2.0,0.11],
+  },
+  // n = 2: Logan et al 2020 NF 60 086010, Table 1 (weighted least squares).
+  // "-C" excludes the COMPASS data; that fit has no size term (α_R = 0).
+  "2020 n=2 O,L WLS": {
+    n: 2, ref: "logan2020n2",
+    C:[-3.36,0.06], bnli:[0.36,0.11], bn:Z, ip:Z,
+    R:[1.46,0.09],  ne:[1.07,0.09],   BT:[-1.52,0.20],
+  },
+  "2020 n=2 O,L,-C WLS": {
+    n: 2, ref: "logan2020n2",
+    C:[-2.98,0.05], bnli:[0.41,0.08], bn:Z, ip:Z,
+    R:Z,            ne:[0.93,0.08],   BT:[-1.28,0.15],
+  },
+};
+const BUILTIN_ORDER = Object.keys(BUILTIN_SCALINGS);
+
+const REFERENCES = {
+  bursch2026: {
+    text: "E.M. Bursch et al 2026 Plasma Phys. Control. Fusion 68 105004",
+    doi: "10.1088/1361-6587/aea7d6",
+  },
+  logan2020: {
+    text: "N.C. Logan et al 2020 Plasma Phys. Control. Fusion 62 084001",
+    doi: "10.1088/1361-6587/ab9a12",
+  },
+  logan2020n2: {
+    text: "N.C. Logan et al 2020 Nucl. Fusion 60 086010, Table 1",
+    doi: "10.1088/1741-4326/ab94f8",
+  },
+  iter2025: {
+    text: "I. Bandyopadhyay et al 2025 Nucl. Fusion 65 103001, Sec. 2.4.4.2 "
+        + "(ITER EF physics bases of J.-K. Park et al, ITER IDM 3VUEES (2010) and UMLSUW (2017))",
+    doi: "10.1088/1741-4326/ade7a0",
   },
 };
 
-const EXP_ORDER = ["C","bnli","ip","R","ne","BT"];
+const EXP_ORDER = ["C","bnli","bn","ip","R","ne","BT"];
 const EXP_IDS   = {
-  C:["ex_C_v","ex_C_u"], bnli:["ex_bnli_v","ex_bnli_u"],
+  C:["ex_C_v","ex_C_u"], bnli:["ex_bnli_v","ex_bnli_u"], bn:["ex_bn_v","ex_bn_u"],
   ip:["ex_ip_v","ex_ip_u"], R:["ex_R_v","ex_R_u"],
   ne:["ex_ne_v","ex_ne_u"], BT:["ex_BT_v","ex_BT_u"],
 };
 
+// Fill any term a scaling lacks (e.g. "bn" in scalings saved before it
+// existed) with [0, 0] so older saved scalings keep loading.
+function normalizeScaling(p) {
+  const out = { ...p };
+  for (const k of EXP_ORDER) {
+    const v = out[k];
+    out[k] = (Array.isArray(v) && v.length === 2) ? [Number(v[0]), Number(v[1])] : [0, 0];
+  }
+  return out;
+}
+
 let SCALINGS = JSON.parse(JSON.stringify(BUILTIN_SCALINGS));
+for (const k of Object.keys(SCALINGS)) SCALINGS[k] = normalizeScaling(SCALINGS[k]);
 SCALINGS["Custom"] = JSON.parse(JSON.stringify(SCALINGS["2026 O,L WLS"]));
+delete SCALINGS["Custom"].ref;
 
 // ─────────────────── Custom scaling variables ────────────
 // User-added factors x^(α±σ) that multiply into δ on top of the fixed 6-term
@@ -742,8 +820,22 @@ let overplotCounter = 0;
 // ─────────────────── Helpers ─────────────────────────────
 
 const $ = id => document.getElementById(id);
+// Escape user / CSV text before it goes into innerHTML.
+function escHtml(v) {
+  return String(v ?? "").replace(/[&<>"']/g,
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
 const mode = () => document.querySelector('input[name="mode"]:checked').value;
 function fmtE(x, d=3) { return x.toExponential(d); }
+// MC sample count from the input box, clamped to what a browser tab can hold.
+const NSAMPLE_MIN = 1000, NSAMPLE_MAX = 5000000;
+function readNSample() {
+  let n = parseInt($("in_nsample").value, 10);
+  if (!Number.isFinite(n)) n = 1000000;
+  n = Math.min(NSAMPLE_MAX, Math.max(NSAMPLE_MIN, n));
+  $("in_nsample").value = n;
+  return n;
+}
 
 // Bound-mode config. Inputs are CDF percentiles (the cumulative probability
 // at or below each bound). Mirrors the desktop Python `_bound_config()`.
@@ -882,16 +974,28 @@ function writeExponents(params) {
   }
 }
 function currentScaling() { return $("sel_scaling").value; }
+function currentN() { const el = $("sel_n"); return el ? parseInt(el.value, 10) || 1 : 1; }
+
+// Switching n: show that n's published fits and select the first one.
+function onNSelected() {
+  refreshDropdown();
+  const first = BUILTIN_ORDER.find(k => BUILTIN_SCALINGS[k].n === currentN());
+  if (first) $("sel_scaling").value = first;
+  onScalingSelected();
+}
 function getActiveParams() { return SCALINGS[currentScaling()]; }
 
 // ─────────────────── Monte Carlo core ────────────────────
 
-// One MC random draw per exponent, matching the chosen distribution.
+// One MC random draw per exponent, in units of the exponent's standard error:
+//   normal            → N(0, 1)
+//   flat              → uniform on [-1, 1) (within ±1σ), as in GPEC ErrorFields/Risk.jl
+//   normal truncated  → N(0, 1) redrawn beyond ±1.5σ
 function _mcRandArray(dist, nsample) {
   let r;
   if (dist === "flat") {
     r = new Float64Array(nsample);
-    for (let i = 0; i < nsample; i++) r[i] = Math.random();
+    for (let i = 0; i < nsample; i++) r[i] = 2 * Math.random() - 1;
   } else {
     r = randnArray(nsample);
     if (dist === "normal truncated") {
@@ -903,6 +1007,17 @@ function _mcRandArray(dist, nsample) {
   return r;
 }
 
+// Plasma quantity multiplying each fitted exponent.
+function _xFor(key, inputs, bnli) {
+  if (key === "bnli") return bnli;
+  if (key === "bn")   return inputs.beta_n;
+  if (key === "ip")   return Math.abs(inputs.I_p);
+  if (key === "R")    return inputs.R_0;
+  if (key === "ne")   return inputs.n_e;
+  if (key === "BT")   return Math.abs(inputs.B_T);
+  throw new Error(`unknown scaling term "${key}"`);
+}
+
 function monteCarloThreshold(inputs, params, dist, nsample, percentiles, extraVars) {
   const pcts = (Array.isArray(percentiles) && percentiles.length === 2)
     ? percentiles
@@ -911,27 +1026,35 @@ function monteCarloThreshold(inputs, params, dist, nsample, percentiles, extraVa
   const nk = keys.length;
   const bnli = inputs.beta_n / inputs.l_i;
 
-  const rands = [];
-  for (let ki = 0; ki < nk; ki++) rands.push(_mcRandArray(dist, nsample));
-
   const alphaV = keys.map(k => params[k][0]);
   const alphaU = keys.map(k => params[k][1]);
   const delta = new Float64Array(nsample);
   delta.fill(1.0);
   let deltaNom = 1.0;
 
+  // A power of a non-positive quantity is undefined (or infinite).
   for (let ki = 0; ki < nk; ki++) {
-    const nom = alphaV[ki], unc = alphaU[ki], r = rands[ki], key = keys[ki];
+    const key = keys[ki];
+    if (key === "C" || (alphaV[ki] === 0 && alphaU[ki] === 0)) continue;
+    const x = _xFor(key, inputs, bnli);
+    if (!(x > 0)) throw new Error(`${TERM_TEXT[key]} must be positive for this scaling (got ${x})`);
+  }
+
+  for (let ki = 0; ki < nk; ki++) {
+    const nom = alphaV[ki], unc = alphaU[ki], key = keys[ki];
+    if (unc === 0) {
+      // Fixed exponent (e.g. the 2020 fits' absent I_p term): no sampling needed.
+      const f = key === "C" ? Math.pow(10, nom) : Math.pow(_xFor(key, inputs, bnli), nom);
+      deltaNom *= f;
+      for (let i = 0; i < nsample; i++) delta[i] *= f;
+      continue;
+    }
+    const r = _mcRandArray(dist, nsample);
     if (key === "C") {
       deltaNom *= Math.pow(10, nom);
       for (let i = 0; i < nsample; i++) delta[i] *= Math.pow(10, nom + unc * r[i]);
     } else {
-      let x;
-      if      (key === "bnli") x = bnli;
-      else if (key === "ip")   x = Math.abs(inputs.I_p);
-      else if (key === "R")    x = inputs.R_0;
-      else if (key === "ne")   x = inputs.n_e;
-      else if (key === "BT")   x = Math.abs(inputs.B_T);
+      const x = _xFor(key, inputs, bnli);
       deltaNom *= Math.pow(x, nom);
       for (let i = 0; i < nsample; i++) delta[i] *= Math.pow(x, nom + unc * r[i]);
     }
@@ -952,7 +1075,7 @@ function monteCarloThreshold(inputs, params, dist, nsample, percentiles, extraVa
 
   const bins = 1000;
   const mn = sorted[0], mx = sorted[sorted.length - 1];
-  const bw = (mx - mn) / bins;
+  const bw = (mx - mn) / bins || 1e-300;   // guard a degenerate (zero-width) sample
   const counts = new Float64Array(bins);
   for (let i = 0; i < nsample; i++) {
     let bi = Math.floor((delta[i] - mn) / bw);
@@ -970,31 +1093,68 @@ function monteCarloThreshold(inputs, params, dist, nsample, percentiles, extraVa
 
 // ─────────────────── LaTeX formula ───────────────────────
 
+// Built from the scaling table so the displayed formula can never drift from
+// the exponents actually used. Terms fixed at 0 ± 0 (the 2020 fits have no
+// I_p term) are omitted.
+const TERM_TEXT = { bnli: "β_n/l_i", bn: "β_n", ip: "|I_p|", R: "R_0", ne: "n_e", BT: "|B_T|" };
+const TERM_LATEX = {
+  bnli: "\\left(\\frac{\\beta_n}{l_i}\\right)",
+  bn:   "\\beta_n",
+  ip:   "|I_p|",
+  R:    "R_0",
+  ne:   "n_e",
+  BT:   "|B_T|",
+};
+function _latexEscape(t) {
+  return String(t).replace(/([\\{}_^#$%&~])/g, m => (m === "\\" ? "\\backslash " : "\\" + m));
+}
 function formulaLatex(name) {
   const p = SCALINGS[name];
   if (!p) return "";
-  const f = (v,u) => `${v}\\pm${u}`;
-  if (name === "2026 O,L WLS")
-    return `\\delta_{\\text{2026 O,L WLS}} = 10^{-4.26\\pm0.09}\\left(\\frac{\\beta_n}{l_i}\\right)^{0.13\\pm0.06}\\,|I_p|^{-1.01\\pm0.07}\\,R_0^{1.57\\pm0.15}\\,n_e^{0.56\\pm0.08}\\,|B_T|^{0.30\\pm0.10}`;
-  if (name === "2026 O,L OLS")
-    return `\\delta_{\\text{2026 O,L OLS}} = 10^{-4.31\\pm0.09}\\left(\\frac{\\beta_n}{l_i}\\right)^{0.25\\pm0.08}\\,|I_p|^{-0.97\\pm0.08}\\,R_0^{1.88\\pm0.16}\\,n_e^{0.77\\pm0.08}\\,|B_T|^{0.19\\pm0.09}`;
-  if (name === "2020 O,L,H WLS")
-    return `\\delta_{\\text{2020 O,L,H WLS}} = 10^{-3.62\\pm0.04}\\,n_e^{0.53\\pm0.06}\\,B_T^{-0.95\\pm0.07}\\,R_0^{0.14\\pm0.08}\\left(\\frac{\\beta_n}{l_i}\\right)^{-0.19\\pm0.05}\\,|I_p|^{0.00\\pm0.00}`;
-  if (name === "2020 O,L WLS")
-    return `\\delta_{\\text{2020 O,L WLS}} = 10^{-3.46\\pm0.05}\\,n_e^{0.64\\pm0.06}\\,B_T^{-1.14\\pm0.08}\\,R_0^{0.20\\pm0.07}\\left(\\frac{\\beta_n}{l_i}\\right)^{0.15\\pm0.07}\\,|I_p|^{0.00\\pm0.00}`;
-  const safe = name.replace(/_/g, "\\_");
-  let extra = "";
-  for (const e of (p.extras || [])) {
-    const nm = String(e.name).replace(/_/g, "\\_");
-    extra += `\\,\\text{${nm}}^{${f(e.exp, e.unc)}}`;
+  // Published values keep their two decimals (0.30, not 0.3); user values print as typed.
+  const num = v => (Math.round(v * 100) / 100 === v ? v.toFixed(2) : String(v));
+  const f = (v, u) => `${num(v)}\\pm${num(u)}`;
+  // A coefficient quoted without an uncertainty is shown as A×10^k, as published.
+  let coef;
+  if (p.C[1] === 0) {
+    const [m, e] = Math.pow(10, p.C[0]).toExponential(2).split("e");
+    coef = `${m}\\times10^{${parseInt(e, 10)}}`;
+  } else {
+    coef = `10^{${f(p.C[0], p.C[1])}}`;
   }
-  return `\\delta_{\\text{${safe}}} = 10^{${f(p.C[0],p.C[1])}}\\left(\\frac{\\beta_n}{l_i}\\right)^{${f(p.bnli[0],p.bnli[1])}}\\,|I_p|^{${f(p.ip[0],p.ip[1])}}\\,R_0^{${f(p.R[0],p.R[1])}}\\,n_e^{${f(p.ne[0],p.ne[1])}}\\,|B_T|^{${f(p.BT[0],p.BT[1])}}${extra}`;
+  let out = `\\delta_{\\text{${_latexEscape(name)}}} = ${coef}`;
+  for (const k of EXP_ORDER) {
+    if (k === "C") continue;
+    const [v, u] = p[k];
+    if (v === 0 && u === 0) continue;
+    out += `\\,${TERM_LATEX[k]}^{${f(v, u)}}`;
+  }
+  for (const e of (p.extras || [])) {
+    out += `\\,\\text{${_latexEscape(e.name)}}^{${f(e.exp, e.unc)}}`;
+  }
+  return out;
 }
 
 function renderFormula() {
   const el = $("formula-box");
   try { katex.render(formulaLatex(currentScaling()), el, { displayMode:true, throwOnError:false }); }
   catch(e) { el.textContent = "(formula render error)"; }
+  renderFormulaRef();
+}
+
+// Source line under the formula for the selected built-in fit.
+function renderFormulaRef() {
+  const el = $("formula-ref");
+  if (!el) return;
+  const b = BUILTIN_SCALINGS[currentScaling()];
+  const ref = b && REFERENCES[b.ref];
+  if (!ref) { el.innerHTML = ""; return; }
+  const notes = [];
+  if (b.n === 2) notes.push("n = 2 threshold");
+  if (b.C[1] === 0) notes.push("coefficient quoted without uncertainty (held fixed in the MC)");
+  el.innerHTML = `Source: ${escHtml(ref.text)}, `
+    + `<a href="https://doi.org/${ref.doi}" target="_blank" rel="noopener">doi:${ref.doi}</a>`
+    + (notes.length ? ` &middot; ${escHtml(notes.join("; "))}` : "");
 }
 
 // ─────────────────── Exponent editor events ──────────────
@@ -1004,6 +1164,7 @@ function onExpChanged() {
   if (_updatingExp) return;
   const p = readExponents(); if (!p) return;
   p.extras = readExtraSpecs();
+  p.n = currentN();
   SCALINGS["Custom"] = p;
   $("sel_scaling").value = "Custom";
   renderFormula();
@@ -1146,7 +1307,7 @@ function calcSingle() {
   const inputs = readSingleInputs(); if (!inputs) return;
   const params  = getActiveParams();
   const dist    = $("sel_dist").value;
-  const nsample = parseInt($("in_nsample").value) || 1000000;
+  const nsample = readNSample();
   const sName   = currentScaling();
   const userLabel = $("in_label").value.trim();
   const boundCfg  = currentBoundConfig();
@@ -1174,7 +1335,14 @@ function calcSingle() {
 
 function clearOverplots() {
   overplotTraces = []; overplotCounter = 0;
+  plotSettings.colorOverrides = {};
+  plotSettings.labelOverrides = {};
+  _renderSeq++;                 // drop any render still in flight
+  _lastPlotDataUrl = null;
+  lastPlotKind = null;
   $("plot-box").innerHTML = "";
+  _renderLegendEditor();
+  _renderStatsPanel();
 }
 
 // ─────────────────── Save plot ───────────────────────────
@@ -1379,7 +1547,7 @@ function loadCSV(fileInput) {
 
       const params  = getActiveParams();
       const dist    = $("sel_dist").value;
-      const nsample = parseInt($("in_nsample").value) || 1000000;
+      const nsample = readNSample();
       const sName   = currentScaling();
       const boundCfg = currentBoundConfig();
       const results2 = []; const errors = [];
@@ -1419,8 +1587,8 @@ function loadCSV(fileInput) {
             if (Number.isFinite(v)) extras[c] = v;
           }
           results2.push({
-            row: i+1, label: lbl, n_e: ne, B_T: BT, beta_n: bn, l_i: li,
-            bnli: bn/li, R_0: R0, I_p: Ip,
+            row: i+1, label: lbl, n_e: ne, B_T: Math.abs(BT), beta_n: bn, l_i: li,
+            bnli: bn/li, R_0: R0, I_p: Math.abs(Ip),
             delta: mc.deltaNom, minus, plus, sigma: (minus+plus)/2,
             // Keep MC data so we can re-plot selected rows without redoing MC.
             centers: mc.centers, pdf: mc.pdf,
@@ -1451,11 +1619,11 @@ function loadCSV(fileInput) {
       const allStackQuants = [...STACK_QUANTS, ...customQuants];
       const stackChecks = allStackQuants.map(q =>
         `<label style="margin:0 6px;font-style:normal;font-size:0.78rem;white-space:nowrap;">`
-        + `<input type="checkbox" class="stack-quant" data-key="${q.key}"`
-        + `${haveTimes ? "" : " disabled"}> ${q.label}</label>`
+        + `<input type="checkbox" class="stack-quant" data-key="${escHtml(q.key)}"`
+        + `${haveTimes ? "" : " disabled"}> ${escHtml(q.label)}</label>`
       ).join("");
       const summaryHtml =
-          `<p class="summary">Processed ${results2.length} row(s) | Scaling: ${sName} | `
+          `<p class="summary">Processed ${results2.length} row(s) | Scaling: ${escHtml(sName)} | `
         + `MC: ${nsample.toLocaleString()} | dist: ${dist} | bounds: ${boundCfg.summary} &nbsp;`
         + `<button onclick="plotSelectedRows()">Plot Selected Rows</button> `
         + `<button onclick="plotDeltaVsTime()"${haveTimes ? "" : " disabled"} `
@@ -1471,17 +1639,17 @@ function loadCSV(fileInput) {
               + `<th><input type="checkbox" id="row-select-all" onchange="toggleAllRowSelect(this)"></th>`
               + cols.slice(1).map(c=>`<th>${c}</th>`).join("")
               + `</tr>`;
-      for (const r of results2) {
+      results2.forEach((r, idx) => {
         tableHtml += `<tr>
-          <td><input type="checkbox" class="row-select" data-idx="${r.row - 1}"></td>
-          <td>${r.row}</td><td>${r.label}</td>
+          <td><input type="checkbox" class="row-select" data-idx="${idx}"></td>
+          <td>${r.row}</td><td>${escHtml(r.label)}</td>
           <td>${r.n_e.toPrecision(4)}</td><td>${r.B_T.toPrecision(4)}</td>
           <td>${r.beta_n.toPrecision(4)}</td><td>${r.l_i.toPrecision(4)}</td>
           <td>${r.bnli.toPrecision(4)}</td><td>${r.R_0.toPrecision(4)}</td>
           <td>${r.I_p.toPrecision(4)}</td><td>${fmtE(r.delta)}</td>
           <td>${fmtE(r.psigL)}</td><td>${fmtE(r.psigU)}</td><td>${fmtE(r.sigma)}</td>
         </tr>`;
-      }
+      });
       tableHtml += `</table>`;
 
       $("table-box").innerHTML = summaryHtml + tableHtml;
@@ -1638,22 +1806,33 @@ function putSavedScalings(obj) {
   localStorage.setItem("efp_scalings", JSON.stringify(obj));
 }
 
-const BUILTIN_NAMES = new Set([
-  "2026 O,L WLS","2026 O,L OLS","2020 O,L,H WLS","2020 O,L WLS","Custom"
-]);
+const BUILTIN_NAMES = new Set([...BUILTIN_ORDER, "Custom"]);
 
+// Built-in fits for the selected toroidal mode number, then the user's saved
+// scalings (any n), then Custom.
 function refreshDropdown() {
   const sel = $("sel_scaling");
   const cur = sel.value;
-  const builtin = ["2026 O,L WLS","2026 O,L OLS","2020 O,L,H WLS","2020 O,L WLS"];
-  const user = Object.keys(getSavedScalings()).sort();
+  const nSel = currentN();
+  const builtin = BUILTIN_ORDER.filter(k => BUILTIN_SCALINGS[k].n === nSel);
+  const user = Object.keys(getSavedScalings()).filter(k => !BUILTIN_NAMES.has(k)).sort();
   sel.innerHTML = "";
-  for (const name of [...builtin, ...user, "Custom"]) {
-    const opt = document.createElement("option");
-    opt.value = name; opt.textContent = name;
-    sel.appendChild(opt);
-  }
-  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+  const addGroup = (label, names) => {
+    if (!names.length) return;
+    const g = document.createElement("optgroup");
+    g.label = label;
+    for (const name of names) {
+      const opt = document.createElement("option");
+      opt.value = name; opt.textContent = name;
+      g.appendChild(opt);
+    }
+    sel.appendChild(g);
+  };
+  addGroup(`Published (n = ${nSel})`, builtin);
+  addGroup("Saved", user);
+  addGroup("Edited", ["Custom"]);
+  const opts = [...sel.options];
+  sel.value = opts.some(o => o.value === cur) ? cur : opts[0].value;
 }
 
 function saveScaling() {
@@ -1666,6 +1845,7 @@ function saveScaling() {
   if (BUILTIN_NAMES.has(n)) { alert(`"${n}" is a reserved name.`); return; }
   const saved = getSavedScalings();
   if (saved[n] && !confirm(`Overwrite existing "${n}"?`)) return;
+  p.n = currentN();
   saved[n] = p;
   putSavedScalings(saved);
   SCALINGS[n] = p;
@@ -1694,7 +1874,8 @@ function doLoadSaved() {
   const name = list.value;
   if (!name) { alert("Select a scaling first."); return; }
   const saved = getSavedScalings();
-  const p = saved[name]; if (!p) return;
+  if (!saved[name]) return;
+  const p = normalizeScaling(saved[name]);
   SCALINGS[name] = p;
   refreshDropdown();
   $("sel_scaling").value = name;
@@ -1714,8 +1895,8 @@ function doDeleteSaved() {
   putSavedScalings(saved);
   if (!BUILTIN_NAMES.has(name)) delete SCALINGS[name];
   refreshDropdown();
-  if (currentScaling() === name) {
-    $("sel_scaling").value = "2026 O,L WLS";
+  if (currentScaling() === name || !$("sel_scaling").value) {
+    $("sel_scaling").value = BUILTIN_ORDER.find(k => BUILTIN_SCALINGS[k].n === currentN());
     onScalingSelected();
   }
   for (const opt of list.options) {
@@ -1727,96 +1908,96 @@ function doDeleteSaved() {
 // ─────────────────── Save / Load inputs ──────────────────
 
 function getSavedInputs() {
-    try { return JSON.parse(localStorage.getItem("efp_inputs") || "{}"); }
-    catch(e) { return {}; }
+  try { return JSON.parse(localStorage.getItem("efp_inputs") || "{}"); }
+  catch(e) { return {}; }
+}
+function putSavedInputs(obj) {
+  localStorage.setItem("efp_inputs", JSON.stringify(obj));
+}
+
+function saveInputs() {
+  const label = $("in_label").value.trim();
+  const ne = $("in_ne").value.trim();
+  const BT = $("in_BT").value.trim();
+  const bn = $("in_bn").value.trim();
+  const li = $("in_li").value.trim();
+  const R0 = $("in_R0").value.trim();
+  const Ip = $("in_Ip").value.trim();
+
+  if ([ne,BT,bn,li,R0,Ip].some(v => v === "" || isNaN(parseFloat(v)))) {
+    alert("All input fields must contain valid numbers before saving.");
+    return;
   }
-  function putSavedInputs(obj) {
-    localStorage.setItem("efp_inputs", JSON.stringify(obj));
+
+  const name = prompt("Enter a name for this input set:");
+  if (!name || !name.trim()) return;
+  const n = name.trim();
+
+  const saved = getSavedInputs();
+  if (saved[n] && !confirm(`Overwrite existing "${n}"?`)) return;
+
+  saved[n] = { label, n_e:ne, B_T:BT, beta_n:bn, l_i:li, R_0:R0, I_p:Ip };
+  putSavedInputs(saved);
+  alert(`Input set "${n}" saved.`);
+}
+
+function loadInputsDialog() {
+  const saved = getSavedInputs();
+  const names = Object.keys(saved).sort();
+  if (!names.length) { alert("No saved input sets found."); return; }
+  const list = $("saved-inputs-list");
+  list.innerHTML = "";
+  for (const n of names) {
+    const opt = document.createElement("option");
+    opt.value = n; opt.textContent = n;
+    list.appendChild(opt);
   }
-  
-  function saveInputs() {
-    const label = $("in_label").value.trim();
-    const ne = $("in_ne").value.trim();
-    const BT = $("in_BT").value.trim();
-    const bn = $("in_bn").value.trim();
-    const li = $("in_li").value.trim();
-    const R0 = $("in_R0").value.trim();
-    const Ip = $("in_Ip").value.trim();
-  
-    if ([ne,BT,bn,li,R0,Ip].some(v => v === "" || isNaN(parseFloat(v)))) {
-      alert("All input fields must contain valid numbers before saving.");
-      return;
-    }
-  
-    const name = prompt("Enter a name for this input set:");
-    if (!name || !name.trim()) return;
-    const n = name.trim();
-  
-    const saved = getSavedInputs();
-    if (saved[n] && !confirm(`Overwrite existing "${n}"?`)) return;
-  
-    saved[n] = { label, n_e:ne, B_T:BT, beta_n:bn, l_i:li, R_0:R0, I_p:Ip };
-    putSavedInputs(saved);
-    alert(`Input set "${n}" saved.`);
+  $("load-inputs-dialog").showModal();
+}
+
+function doLoadSavedInputs() {
+  const list = $("saved-inputs-list");
+  const name = list.value;
+  if (!name) { alert("Select an input set first."); return; }
+  const saved = getSavedInputs();
+  const p = saved[name];
+  if (!p) return;
+
+  // Switch to single mode
+  document.querySelector('input[name="mode"][value="single"]').checked = true;
+  toggleMode();
+
+  $("in_label").value = p.label || "";
+  $("in_ne").value    = p.n_e   || "";
+  $("in_BT").value    = p.B_T   || "";
+  $("in_bn").value    = p.beta_n|| "";
+  $("in_li").value    = p.l_i   || "";
+  $("in_R0").value    = p.R_0   || "";
+  $("in_Ip").value    = p.I_p   || "";
+
+  $("load-inputs-dialog").close();
+}
+
+function doDeleteSavedInputs() {
+  const list = $("saved-inputs-list");
+  const name = list.value;
+  if (!name) { alert("Select an input set first."); return; }
+  if (!confirm(`Delete "${name}"?`)) return;
+  const saved = getSavedInputs();
+  delete saved[name];
+  putSavedInputs(saved);
+  for (const opt of list.options) {
+    if (opt.value === name) { opt.remove(); break; }
   }
-  
-  function loadInputsDialog() {
-    const saved = getSavedInputs();
-    const names = Object.keys(saved).sort();
-    if (!names.length) { alert("No saved input sets found."); return; }
-    const list = $("saved-inputs-list");
-    list.innerHTML = "";
-    for (const n of names) {
-      const opt = document.createElement("option");
-      opt.value = n; opt.textContent = n;
-      list.appendChild(opt);
-    }
-    $("load-inputs-dialog").showModal();
-  }
-  
-  function doLoadSavedInputs() {
-    const list = $("saved-inputs-list");
-    const name = list.value;
-    if (!name) { alert("Select an input set first."); return; }
-    const saved = getSavedInputs();
-    const p = saved[name];
-    if (!p) return;
-  
-    // Switch to single mode
-    document.querySelector('input[name="mode"][value="single"]').checked = true;
-    toggleMode();
-  
-    $("in_label").value = p.label || "";
-    $("in_ne").value    = p.n_e   || "";
-    $("in_BT").value    = p.B_T   || "";
-    $("in_bn").value    = p.beta_n|| "";
-    $("in_li").value    = p.l_i   || "";
-    $("in_R0").value    = p.R_0   || "";
-    $("in_Ip").value    = p.I_p   || "";
-  
-    $("load-inputs-dialog").close();
-  }
-  
-  function doDeleteSavedInputs() {
-    const list = $("saved-inputs-list");
-    const name = list.value;
-    if (!name) { alert("Select an input set first."); return; }
-    if (!confirm(`Delete "${name}"?`)) return;
-    const saved = getSavedInputs();
-    delete saved[name];
-    putSavedInputs(saved);
-    for (const opt of list.options) {
-      if (opt.value === name) { opt.remove(); break; }
-    }
-    if (!list.options.length) $("load-inputs-dialog").close();
-  }
+  if (!list.options.length) $("load-inputs-dialog").close();
+}
 
 // ─────────────────── Startup ─────────────────────────────
 
 (function init() {
   const saved = getSavedScalings();
   for (const [name, p] of Object.entries(saved)) {
-    if (!BUILTIN_NAMES.has(name)) SCALINGS[name] = p;
+    if (!BUILTIN_NAMES.has(name)) SCALINGS[name] = normalizeScaling(p);
   }
   refreshDropdown();
   _updatingExp = true;

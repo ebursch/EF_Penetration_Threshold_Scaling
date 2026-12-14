@@ -43,15 +43,29 @@ scalings were evaluated on down the right (--no-param-traces drops them).
 
 The threshold is the empirical power law
 
-    delta = 10^C (beta_n/l_i)^a |I_p|^b R_0^c n_e^d |B_T|^e
+    delta = 10^C (beta_n/l_i)^a beta_n^f |I_p|^b R_0^c n_e^d |B_T|^e
 
 with n_e in 10^19 m^-3, B_T in T, R_0 in m, I_p in MA. The uncertainty band
 comes from Monte Carlo sampling of the *fitted exponents* (the plasma inputs
 are treated as exact), reported by default as the 25/75 CDF percentiles of the
 resulting delta distribution -- the web app's default bound mode.
 
-2026 Scalings from E.M. Bursch et al 2026 Submitted to PPCF
-2020 Scalings from N.C. Logan et al 2020 Plasma Phys. Control. Fusion 62 084001
+Scalings (please cite both when using this tool):
+  2026 O,L OLS / WLS -- E.M. Bursch et al 2026, "Improved n = 1 empirical error
+      field penetration threshold scaling with Ohmic and L-mode conventional
+      tokamak plasma discharges", Plasma Phys. Control. Fusion 68 105004,
+      doi:10.1088/1361-6587/aea7d6 (arXiv:2604.27317), Eqs. 7 and 8.
+  2020 O,L,H WLS / O,L WLS -- N.C. Logan et al 2020, "Robustness of the tokamak
+      error field correction tolerance scaling", Plasma Phys. Control. Fusion
+      62 084001, doi:10.1088/1361-6587/ab9a12.
+  2017 / 2010 ITER basis (n = 1; beta_N, not beta_N/l_i) -- ITER EF physics
+      bases of J.-K. Park et al (ITER IDM 3VUEES, UMLSUW) as published in
+      I. Bandyopadhyay et al 2025, "MHD, disruptions and control physics:
+      Chapter 4 ...", Nucl. Fusion 65 103001, Sec. 2.4.4.2,
+      doi:10.1088/1741-4326/ade7a0.
+  2020 n=2 O,L WLS / O,L,-C WLS (n = 2) -- N.C. Logan et al 2020, "Empirical
+      scaling of the n = 2 error field penetration threshold in tokamaks",
+      Nucl. Fusion 60 086010, Table 1, doi:10.1088/1741-4326/ab94f8.
 """
 
 from __future__ import annotations
@@ -70,30 +84,55 @@ import numpy as np
 # Key names follow BUILTIN_SCALINGS / EXP_ORDER in docs/app.js; the menu order
 # here lists 2026 O,L WLS first.
 
+_Z = (0.0, 0.0)  # a term the fit does not use
+
 BUILTIN_SCALINGS = {
+    # n = 1: Bursch et al 2026 PPCF 68 105004, Eqs. 8 (WLS) and 7 (OLS)
     "2026 O,L WLS": {
-        "C": (-4.26, 0.09), "bnli": (0.13, 0.06), "ip": (-1.01, 0.07),
+        "C": (-4.26, 0.09), "bnli": (0.13, 0.06), "bn": _Z, "ip": (-1.01, 0.07),
         "R": (1.57, 0.15),  "ne": (0.56, 0.08),   "BT": (0.30, 0.10),
     },
     "2026 O,L OLS": {
-        "C": (-4.31, 0.09), "bnli": (0.25, 0.08), "ip": (-0.97, 0.08),
+        "C": (-4.31, 0.09), "bnli": (0.25, 0.08), "bn": _Z, "ip": (-0.97, 0.08),
         "R": (1.88, 0.16),  "ne": (0.77, 0.08),   "BT": (0.19, 0.09),
     },
+    # n = 1: Logan et al 2020 PPCF 62 084001
     "2020 O,L,H WLS": {
-        "C": (-3.62, 0.04), "bnli": (-0.19, 0.05), "ip": (0.00, 0.00),
+        "C": (-3.62, 0.04), "bnli": (-0.19, 0.05), "bn": _Z, "ip": _Z,
         "R": (0.14, 0.08),  "ne": (0.53, 0.06),    "BT": (-0.95, 0.07),
     },
     "2020 O,L WLS": {
-        "C": (-3.46, 0.05), "bnli": (0.15, 0.07), "ip": (0.00, 0.00),
+        "C": (-3.46, 0.05), "bnli": (0.15, 0.07), "bn": _Z, "ip": _Z,
         "R": (0.20, 0.07),  "ne": (0.64, 0.06),   "BT": (-1.14, 0.08),
+    },
+    # n = 1: ITER EF physics bases quoted in Bandyopadhyay et al 2025 NF 65
+    # 103001 Sec. 2.4.4.2, delta = A x 1e-4 n_e^a B_T^b R_0^c beta_N^d. A has no
+    # quoted uncertainty, so C = log10(A x 1e-4) is held fixed.
+    "2017 ITER basis": {
+        "C": (-4.3468, 0.0), "bnli": _Z, "bn": (-0.86, 0.14), "ip": _Z,
+        "R": (0.81, 0.24),   "ne": (1.4, 0.13), "BT": (-1.8, 0.16),
+    },
+    "2010 ITER basis": {
+        "C": (-4.1487, 0.0), "bnli": _Z, "bn": (-0.69, 0.18), "ip": _Z,
+        "R": (0.93, 0.31),   "ne": (1.3, 0.10), "BT": (-2.0, 0.11),
+    },
+    # n = 2: Logan et al 2020 NF 60 086010 Table 1 (weighted least squares);
+    # "-C" excludes the COMPASS data and has no size term.
+    "2020 n=2 O,L WLS": {
+        "C": (-3.36, 0.06), "bnli": (0.36, 0.11), "bn": _Z, "ip": _Z,
+        "R": (1.46, 0.09),  "ne": (1.07, 0.09),   "BT": (-1.52, 0.20),
+    },
+    "2020 n=2 O,L,-C WLS": {
+        "C": (-2.98, 0.05), "bnli": (0.41, 0.08), "bn": _Z, "ip": _Z,
+        "R": _Z,            "ne": (0.93, 0.08),   "BT": (-1.28, 0.15),
     },
 }
 
-EXP_ORDER = ["C", "bnli", "ip", "R", "ne", "BT"]
+EXP_ORDER = ["C", "bnli", "bn", "ip", "R", "ne", "BT"]
 
 # Plain-text term for each exponent, for the terminal menu.
 TERM_TEXT = {
-    "bnli": "(beta_n/l_i)", "ip": "|I_p|", "R": "R_0",
+    "bnli": "(beta_n/l_i)", "bn": "beta_n", "ip": "|I_p|", "R": "R_0",
     "ne": "n_e", "BT": "|B_T|",
 }
 
@@ -136,6 +175,7 @@ def load_saved_scalings(path: Path) -> dict:
                     ]
                     continue
                 scaling[_KEY_ALIASES.get(key, key)] = (float(val[0]), float(val[1]))
+            scaling.setdefault("bn", _Z)   # saved before the beta_N term existed
             missing = [k for k in EXP_ORDER if k not in scaling]
             if missing:
                 raise KeyError(", ".join(missing))
@@ -149,11 +189,14 @@ def load_saved_scalings(path: Path) -> dict:
 def formula_text(name: str, params: dict) -> str:
     """Plain-text form of formulaLatex() in docs/app.js, for the menu."""
     c_val, c_unc = params["C"]
-    parts = [f"10^({c_val:g}+-{c_unc:g})"]
+    # A coefficient quoted without an uncertainty prints as published (A x 1e-4).
+    parts = [f"{10.0 ** c_val:.3g}" if c_unc == 0 else f"10^({c_val:g}+-{c_unc:g})"]
     for key in EXP_ORDER:
         if key == "C":
             continue
         val, unc = params[key]
+        if val == 0 and unc == 0:
+            continue   # term not in this fit
         parts.append(f"{TERM_TEXT[key]}^({val:g}+-{unc:g})")
     for extra in params.get("extras", []):
         parts.append(f"{extra['name']}^({extra['exp']:g}+-{extra['unc']:g})")
@@ -168,9 +211,9 @@ def formula_text(name: str, params: dict) -> str:
 def _mc_rand(dist, nsample, rng):
     """One random draw per exponent, matching _mcRandArray() in docs/app.js."""
     if dist == "flat":
-        # Uniform on [0, 1), i.e. exponents are perturbed upward only. Kept
-        # as-is so results match the web app and the desktop GUI.
-        return rng.random(nsample)
+        # Uniform within one standard error, [-1, 1), as in docs/app.js and
+        # GPEC ErrorFields/Risk.jl.
+        return 2.0 * rng.random(nsample) - 1.0
     r = rng.standard_normal(nsample)
     if dist == "normal truncated":
         while True:
@@ -202,11 +245,17 @@ def monte_carlo_threshold(inputs, params, dist="normal", nsample=int(1e6),
         raise ValueError("l_i = 0")
     x_for = {
         "bnli": inputs["beta_n"] / inputs["l_i"],
+        "bn":   inputs["beta_n"],
         "ip":   abs(inputs["I_p"]),
         "R":    inputs["R_0"],
         "ne":   inputs["n_e"],
         "BT":   abs(inputs["B_T"]),
     }
+
+    for key in EXP_ORDER[1:]:
+        if params[key] != (0.0, 0.0) and tuple(params[key]) != (0, 0) and not x_for[key] > 0:
+            raise ValueError(f"{TERM_TEXT[key]} must be positive for this scaling "
+                             f"(got {x_for[key]})")
 
     delta_nom = 1.0
     delta = np.ones(nsample, dtype=np.float64)

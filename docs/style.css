@@ -443,6 +443,11 @@ button:disabled {
 /* ── Landing page ───────────────────────────────────── */
 #page-landing { max-width: 900px; margin: 0 auto; }
 .csv-example { overflow-x: auto; margin: 10px 0; }
+pre.bibtex {
+  overflow-x: auto; margin: 8px 0; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 4px;
+  font-size: 0.8rem; line-height: 1.35;
+}
 .csv-example table {
   border-collapse: collapse;
   font-size: 0.86rem;
@@ -567,3 +572,6 @@ dialog h4 { margin: 14px 0 6px; font-size: 0.92rem; color: var(--muted); }
   h1 { font-size: 1.05rem; }
   .panel, .exp-panel { flex: 1 1 100%; min-width: 0; }
 }
+
+/* Source line under the scaling formula */
+#formula-ref { text-align: center; margin: -4px 0 10px; }
