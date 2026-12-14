@@ -203,6 +203,14 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
   gap: 4px;
 }
 .settings-row select, .settings-row input { font-size: 0.86rem; }
+.settings-row + .settings-row { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.settings-row label.inline { flex-direction: row; align-items: center; gap: 6px; }
+.settings-row label.inline input[type="checkbox"],
+.settings-row label.inline input[type="radio"] { margin: 0; }
+.settings-row .row-title { font-size: 0.78rem; color: var(--muted); font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.04em; align-self: center; }
+.settings-row .hint { font-size: 0.78rem; color: var(--muted); font-style: italic; align-self: center; }
+.settings-row:has(label.inline) { align-items: center; }
 
 /* ── Buttons ────────────────────────────────────────── */
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
