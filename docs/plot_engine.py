@@ -73,6 +73,9 @@ def _styled(settings):
         "axes.facecolor":   settings.get("axesBgColor", settings.get("bgColor", "#ffffff")),
         "savefig.facecolor": settings.get("bgColor", "#ffffff"),
         "mathtext.fontset": settings.get("mathFontset", "dejavuserif"),
+        # δ ~ 1e-4: use a ×10⁻⁴ axis offset rather than 0.0002-style ticks.
+        "axes.formatter.limits": (-3, 4),
+        "axes.formatter.use_mathtext": True,
     }
     with matplotlib.rc_context(rc):
         yield
@@ -193,6 +196,31 @@ _OUTSIDE_LEGEND = {
 }
 
 
+def _frame_x(ax, traces, cdfs, settings, extra=None):
+    """Default x range: from the 0.1st to the 99.9th percentile over all traces.
+
+    MC threshold distributions are log-normal-like with long right tails, so
+    the full sample range squeezes the bulk into the left edge. User x limits
+    (applied afterwards) still override this.
+    """
+    if settings.get("xScale") == "log":
+        return
+    lo, hi = [], []
+    for t, cdf in zip(traces, cdfs):
+        if cdf is None:
+            continue
+        x = np.asarray(t["centers"], dtype=float)
+        lo.append(np.interp(0.1, cdf, x))
+        hi.append(np.interp(99.9, cdf, x))
+    if not lo:
+        return
+    a, b = min(lo), max(hi)
+    if extra is not None and np.isfinite(extra):
+        a, b = min(a, extra), max(b, extra)
+    pad = 0.04 * (b - a) if b > a else abs(a) * 0.1 or 1e-12
+    ax.set_xlim(max(0.0, a - pad) if a >= 0 else a - pad, b + pad)
+
+
 def _apply_legend(ax, settings, default_loc="best"):
     if not settings.get("legendShow", True):
         return
@@ -256,9 +284,10 @@ def render_overplot(traces, settings) -> str:
         normalize = bool(settings.get("normalizePdf", True))
         show_nom   = bool(settings.get("showNomLine", True))
         show_sigma = bool(settings.get("showSigmaLines", True))
-        # Vertical nominal / bound markers are off by default; the stats panel
-        # carries the numbers. The nominal / bound toggles still apply when on.
-        show_vlines = bool(settings.get("showVLines", False))
+        # Reference lines (vertical nominal / bound markers, horizontal CDF
+        # levels) are off by default; the stats panel carries the numbers.
+        # The nominal / bound toggles still apply when they are on.
+        show_vlines = bool(settings.get("showRefLines", False))
         vline_nom   = show_vlines and show_nom
         vline_sigma = show_vlines and show_sigma
 
@@ -298,7 +327,7 @@ def render_overplot(traces, settings) -> str:
         # Horizontal CDF reference lines at the lower / upper percentile
         # levels — anchors the user-typed values directly on the CDF axis.
         cdf_levels = settings.get("cdfLevels")
-        if ax_cdf is not None and show_sigma and cdf_levels:
+        if ax_cdf is not None and vline_sigma and cdf_levels:
             try:
                 lo_lvl, hi_lvl = (float(cdf_levels[0]), float(cdf_levels[1]))
                 for lvl in (lo_lvl, hi_lvl):
@@ -353,6 +382,7 @@ def render_overplot(traces, settings) -> str:
             ax.set_title(title, fontsize=settings.get("titleSize", 13))
 
         _apply_scales(ax, settings)
+        _frame_x(ax, traces, cdfs, settings, ov_value)
         _apply_axis_limits(ax, settings, "x")
         _apply_panel_y_limits(ax, settings, "delta")
         _apply_axis_limits(ax, settings, "y")

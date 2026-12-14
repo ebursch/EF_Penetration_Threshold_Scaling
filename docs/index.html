@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Error Field Penetration Threshold Calculator</title>
-  <link rel="stylesheet" href="style.css?v=18" />
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css?v=19" />
   <link rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer
@@ -300,48 +301,48 @@
       <label>Scaling
         <select id="sel_scaling" onchange="onScalingSelected()"></select>
       </label>
-      <label>MC Distribution
+      <label>MC distribution
         <select id="sel_dist">
           <option value="normal">normal</option>
           <option value="flat">flat (uniform ±1σ)</option>
           <option value="normal truncated">normal truncated (±1.5σ)</option>
         </select>
       </label>
-      <label>MC Samples
-        <input type="number" id="in_nsample" value="1000000" min="1000" step="1000">
+      <label>MC samples
+        <input type="number" id="in_nsample" value="1000000" min="1000" max="5000000" step="1000">
       </label>
-      <label>
+    </div>
+    <div class="settings-row">
+      <label class="inline">
         <input type="checkbox" id="in_overlap_enabled" onchange="rerenderLast()">
         Overlap δ
       </label>
-      <label>
-        <input type="number" id="in_overlap_value" step="any" placeholder="δ value"
+      <label class="inline">value
+        <input type="number" id="in_overlap_value" step="any" placeholder="e.g. 2e-4"
                style="width:9em" oninput="rerenderLast()">
       </label>
-      <label>Label
+      <label class="inline">label
         <input type="text" id="in_overlap_label" value="Dominant mode overlap"
                style="width:14em" oninput="rerenderLast()">
       </label>
     </div>
     <div class="settings-row">
-      <span style="font-style:normal">Bound type:</span>
-      <label><input type="radio" name="bound_mode" value="quartile" checked
-                    onchange="onBoundModeChange()"> 25/75%</label>
-      <label><input type="radio" name="bound_mode" value="sigma"
+      <span class="row-title">Bounds</span>
+      <label class="inline"><input type="radio" name="bound_mode" value="quartile" checked
+                    onchange="onBoundModeChange()"> 25/75 %</label>
+      <label class="inline"><input type="radio" name="bound_mode" value="sigma"
                     onchange="onBoundModeChange()"> ≈±1σ</label>
-      <label><input type="radio" name="bound_mode" value="cdf"
-                    onchange="onBoundModeChange()"> Custom CDF</label>
-      <label>lower
+      <label class="inline"><input type="radio" name="bound_mode" value="cdf"
+                    onchange="onBoundModeChange()"> custom CDF</label>
+      <label class="inline">lower
         <input type="number" id="in_lower_pct" value="25" step="any" min="0" max="100"
-               style="width:5em">%
+               style="width:5em"> %
       </label>
-      <label>upper
+      <label class="inline">upper
         <input type="number" id="in_upper_pct" value="75" step="any" min="0" max="100"
-               style="width:5em">%
+               style="width:5em"> %
       </label>
-      <span class="hint" style="font-style:italic;opacity:0.7">
-        (recompute to apply)
-      </span>
+      <span class="hint">recalculate to apply</span>
     </div>
   </fieldset>
 
@@ -559,8 +560,8 @@
     <div class="ps-grid">
       <label><input type="checkbox" id="ps_showNomLine" checked> Show nominal line</label>
       <label><input type="checkbox" id="ps_showSigmaLines" checked> Show bound lines / band</label>
-      <label title="Vertical lines at the nominal δ and the lower / upper bounds on the distribution plot">
-        <input type="checkbox" id="ps_showVLines"> Vertical nominal / bound lines (distribution plot)</label>
+      <label title="Vertical lines at the nominal δ and the bounds, and horizontal lines at the bound CDF levels, on the distribution plot">
+        <input type="checkbox" id="ps_showRefLines"> Nominal / bound reference lines (distribution plot)</label>
       <label>PDF line width <input type="number" id="ps_lineWidth" min="0.5" max="6" step="0.1" value="1.4"></label>
       <label>Nominal line width <input type="number" id="ps_nomLineWidth" min="0.5" max="6" step="0.1" value="2.0"></label>
       <label>Nominal line style
@@ -658,6 +659,6 @@
       <button onclick="document.getElementById('load-inputs-dialog').close()">Cancel</button>
     </div>
   </dialog>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>

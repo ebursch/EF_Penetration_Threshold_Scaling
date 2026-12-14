@@ -277,8 +277,8 @@ function _renderStatsPanel() {
   const ov = getOverlapInfo();
   const hdrCfg = (overplotTraces[overplotTraces.length - 1] || {}).boundCfg
                  || currentBoundConfig();
-  const header = ["Trace", "Nominal δ_crit", hdrCfg.negCol, hdrCfg.posCol];
-  if (ov) header.push("δ_applied/δ_nom", "Prob. of EF Pen.");
+  const header = ["Trace", "Nominal δ<sub>crit</sub>", escHtml(hdrCfg.negCol), escHtml(hdrCfg.posCol)];
+  if (ov) header.push("δ<sub>applied</sub> / δ<sub>nom</sub>", "P(penetration)");
 
   let html = `<table><thead><tr>${header.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>`;
   for (let i = 0; i < overplotTraces.length; i++) {
@@ -355,8 +355,9 @@ const DEFAULT_PS = {
   grid: false, gridColor: "#dddddd", gridAlpha: 0.5, gridStyle: "-",
   // Lines & markers
   showNomLine: true, showSigmaLines: true,
-  // Vertical nominal / bound lines on the δ-distribution (PDF / CDF) plot.
-  showVLines: false,
+  // Nominal / bound reference lines on the δ-distribution plot: vertical
+  // lines on the PDF and CDF panels and horizontal CDF-level lines.
+  showRefLines: false,
   lineWidth: 1.4, nomLineWidth: 2.0, nomLineStyle: "-",
   sigLineWidth: 1.2, sigLineStyle: "--",
   fillOpacity: 0.20,
@@ -430,7 +431,7 @@ function readPlotSettings() {
     sigLineStyle:  _vS("ps_sigLineStyle") || "--",
     showNomLine:   _vB("ps_showNomLine", true),
     showSigmaLines:_vB("ps_showSigmaLines", true),
-    showVLines:    _vB("ps_showVLines", false),
+    showRefLines:    _vB("ps_showRefLines", false),
     fillOpacity:   _vF("ps_fillOpacity", 0.20),
     marker:        _vS("ps_marker") || "o",
     markerSize:    _vF("ps_markerSize", 5.5),
@@ -492,7 +493,7 @@ function writePlotSettings(ps) {
   _setV("ps_sigLineStyle",  ps.sigLineStyle);
   _setC("ps_showNomLine",   ps.showNomLine);
   _setC("ps_showSigmaLines",ps.showSigmaLines);
-  _setC("ps_showVLines",    ps.showVLines);
+  _setC("ps_showRefLines",    ps.showRefLines);
   _setV("ps_fillOpacity",   ps.fillOpacity);
   _setV("ps_marker",        ps.marker);
   _setV("ps_markerSize",    ps.markerSize);
@@ -567,7 +568,7 @@ async function ensurePyodide() {
     _setPlotBusy("Loading numpy + matplotlib…");
     await py.loadPackage(["numpy", "matplotlib"]);
     _setPlotBusy("Loading plot engine…");
-    const src = await (await fetch("plot_engine.py?v=5")).text();
+    const src = await (await fetch("plot_engine.py?v=7")).text();
     py.FS.writeFile("/tmp/plot_engine.py", src);
     py.runPython("import sys; sys.path.insert(0, '/tmp'); import plot_engine");
     _pyodide = py;
@@ -678,8 +679,8 @@ const REFERENCES = {
     doi: "10.1088/1741-4326/ab94f8",
   },
   iter2025: {
-    text: "I. Bandyopadhyay et al 2025 Nucl. Fusion 65 103001, Sec. 2.4.4.2 "
-        + "(ITER EF physics bases of J.-K. Park et al, ITER IDM 3VUEES (2010) and UMLSUW (2017))",
+    text: "J.-K. Park et al ITER EF physics basis, as published in "
+        + "I. Bandyopadhyay et al 2025 Nucl. Fusion 65 103001, Sec. 2.4.4.2",
     doi: "10.1088/1741-4326/ade7a0",
   },
 };
@@ -718,6 +719,8 @@ function renderExtraVarRows() {
   const body = $("extra-vars-body");
   if (!body) return;
   body.innerHTML = "";
+  const thead = document.querySelector("#extra-vars-table thead");
+  if (thead) thead.style.display = extraVarState.length ? "" : "none";
   extraVarState.forEach((v, i) => {
     const tr = document.createElement("tr");
     const mkCell = (key, ph, type) => {
@@ -967,10 +970,15 @@ function readExponents() {
   }
   return p;
 }
+// Two decimals for published-style values (0.30, not 0.3); others as stored.
+function _fmtExp(v) {
+  v = Number(v);
+  return Math.round(v * 100) / 100 === v ? v.toFixed(2) : String(v);
+}
 function writeExponents(params) {
   for (const k of EXP_ORDER) {
-    $(EXP_IDS[k][0]).value = params[k][0];
-    $(EXP_IDS[k][1]).value = params[k][1];
+    $(EXP_IDS[k][0]).value = _fmtExp(params[k][0]);
+    $(EXP_IDS[k][1]).value = _fmtExp(params[k][1]);
   }
 }
 function currentScaling() { return $("sel_scaling").value; }
@@ -1098,7 +1106,7 @@ function monteCarloThreshold(inputs, params, dist, nsample, percentiles, extraVa
 // I_p term) are omitted.
 const TERM_TEXT = { bnli: "β_n/l_i", bn: "β_n", ip: "|I_p|", R: "R_0", ne: "n_e", BT: "|B_T|" };
 const TERM_LATEX = {
-  bnli: "\\left(\\frac{\\beta_n}{l_i}\\right)",
+  bnli: "(\\beta_n/l_i)",
   bn:   "\\beta_n",
   ip:   "|I_p|",
   R:    "R_0",
@@ -1151,7 +1159,7 @@ function renderFormulaRef() {
   if (!ref) { el.innerHTML = ""; return; }
   const notes = [];
   if (b.n === 2) notes.push("n = 2 threshold");
-  if (b.C[1] === 0) notes.push("coefficient quoted without uncertainty (held fixed in the MC)");
+  if (b.C[1] === 0) notes.push("coefficient has no quoted uncertainty and is held fixed");
   el.innerHTML = `Source: ${escHtml(ref.text)}, `
     + `<a href="https://doi.org/${ref.doi}" target="_blank" rel="noopener">doi:${ref.doi}</a>`
     + (notes.length ? ` &middot; ${escHtml(notes.join("; "))}` : "");
