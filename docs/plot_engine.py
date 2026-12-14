@@ -256,6 +256,11 @@ def render_overplot(traces, settings) -> str:
         normalize = bool(settings.get("normalizePdf", True))
         show_nom   = bool(settings.get("showNomLine", True))
         show_sigma = bool(settings.get("showSigmaLines", True))
+        # Vertical nominal / bound markers are off by default; the stats panel
+        # carries the numbers. The nominal / bound toggles still apply when on.
+        show_vlines = bool(settings.get("showVLines", False))
+        vline_nom   = show_vlines and show_nom
+        vline_sigma = show_vlines and show_sigma
 
         for i, t in enumerate(traces):
             color = _color_for(i, overrides)
@@ -269,20 +274,20 @@ def render_overplot(traces, settings) -> str:
 
             ax.fill_between(centers, y, color=color, alpha=fill_a)
             ax.plot(centers, y, color=color, lw=line_w, label=label)
-            if show_nom:
+            if vline_nom:
                 ax.axvline(t["deltaNom"], color=color, lw=nom_w, ls=nom_style)
-            if show_sigma:
+            if vline_sigma:
                 ax.axvline(t["psigL"], color=color, lw=sig_w, ls=sig_style)
                 ax.axvline(t["psigU"], color=color, lw=sig_w, ls=sig_style)
 
             # CDF panel — same colour, lighter dashed for nominal line.
             if ax_cdf is not None and cdfs[i] is not None:
                 ax_cdf.plot(centers, cdfs[i], color=color, lw=line_w, label=label)
-                if show_nom:
+                if vline_nom:
                     ax_cdf.axvline(
                         t["deltaNom"], color=color, lw=nom_w, ls=nom_style, alpha=0.7,
                     )
-                if show_sigma:
+                if vline_sigma:
                     ax_cdf.axvline(
                         t["psigL"], color=color, lw=sig_w, ls=sig_style, alpha=0.8,
                     )
@@ -312,9 +317,9 @@ def render_overplot(traces, settings) -> str:
             try:
                 ov_value = float(ov["value"])
                 ov_label = ov.get("label") or "Dominant mode overlap"
-                ov_color = settings.get("overlapColor", "seagreen")
-                ov_style = settings.get("overlapStyle", ":")
-                ov_lw    = float(settings.get("overlapWidth", 1.6))
+                ov_color = settings.get("overlapColor", "#cc0000")
+                ov_style = settings.get("overlapStyle", "-")
+                ov_lw    = float(settings.get("overlapWidth", 2.0))
                 ax.axvline(
                     ov_value, color=ov_color, ls=ov_style, lw=ov_lw,
                     label=f"{ov_label} ({ov_value:.2e})",
@@ -451,9 +456,9 @@ def render_delta_vs_time(rows, settings) -> str:
                 lbl = ov.get("label") or "Dominant mode overlap"
                 axes[0].axhline(
                     yv,
-                    color=settings.get("overlapColor", "seagreen"),
-                    ls=settings.get("overlapStyle", ":"),
-                    lw=float(settings.get("overlapWidth", 1.6)),
+                    color=settings.get("overlapColor", "#cc0000"),
+                    ls=settings.get("overlapStyle", "-"),
+                    lw=float(settings.get("overlapWidth", 2.0)),
                     label=f"{lbl} ({yv:.2e})",
                 )
             except (TypeError, ValueError):
