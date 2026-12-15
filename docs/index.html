@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Error Field Penetration Threshold Calculator</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=22" />
+  <link rel="stylesheet" href="style.css?v=23" />
   <link rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer
@@ -66,10 +66,19 @@
     fits for that <em>n</em>. For <em>n</em>&nbsp;=&nbsp;2, δ is the <em>n</em>&nbsp;=&nbsp;2 dominant-mode overlap normalised by |B<sub>T</sub>|.
   </p>
 
+  <h3>Operating Points</h3>
+  <ul>
+    <li><strong>ITER Baseline</strong> (default) — E.&thinsp;M. Bursch <em>et&nbsp;al.</em> 2026, <em>Plasma Phys. Control. Fusion</em> <b>68</b> 105004 (<a href="https://doi.org/10.1088/1361-6587/aea7d6" target="_blank" rel="noopener">doi:10.1088/1361-6587/aea7d6</a>)</li>
+    <li><strong>SPARC L-mode / H-mode</strong> — N.&thinsp;C. Logan <em>et&nbsp;al.</em> 2026, <em>Nucl. Fusion</em> <b>66</b> 066003, Table&nbsp;1 (<a href="https://doi.org/10.1088/1741-4326/ae6086" target="_blank" rel="noopener">doi:10.1088/1741-4326/ae6086</a>);
+        I<sub>p</sub> from J.&thinsp;C. Hillesheim <em>et&nbsp;al.</em> 2026, <em>J. Plasma Phys.</em> <b>92</b> E69, Table&nbsp;2 (<a href="https://doi.org/10.1017/S0022377826101706" target="_blank" rel="noopener">doi:10.1017/S0022377826101706</a>)</li>
+    <li><strong>ARC V3A</strong> — n<sub>e</sub> (at <em>q</em>&nbsp;=&nbsp;2), β<sub>N</sub>, and l<sub>i</sub> from N. Leuthold <em>et&nbsp;al.</em> 2026, <em>J. Plasma Phys.</em> <b>92</b> E49, Sec.&nbsp;5.1 (<a href="https://doi.org/10.1017/S0022377826101421" target="_blank" rel="noopener">doi:10.1017/S0022377826101421</a>);
+        R<sub>0</sub>, B<sub>T</sub>, and I<sub>p</sub> from Hillesheim <em>et&nbsp;al.</em> 2026, Table&nbsp;2</li>
+  </ul>
+
   <h3>Single-Point Mode</h3>
   <p>
-    Pick an <strong>Operating point</strong> (ITER baseline, SPARC L-mode or H-mode, or ARC V3A; the source
-    is listed under the inputs) or enter the six plasma parameters manually, which switches the menu to
+    Pick an <strong>Operating point</strong> (ITER baseline, SPARC L-mode or H-mode, or ARC V3A)
+    or enter the six plasma parameters manually, which switches the menu to
     <strong>Custom</strong>. Then pick a scaling &amp; distribution and click <strong>Calculate</strong>. Each calculation is added to the plot so
     you can <strong>overplot multiple cases</strong> (e.g.&nbsp;ITER vs.&nbsp;SPARC).
     Click <strong>Clear Plots</strong> to reset.
@@ -134,12 +143,11 @@
   <h3>Contact and Citation</h3>
   <p>
     For questions or feedback, please reach out to Evan Bursch at <a href="mailto:emb2333@columbia.edu">emb2333@columbia.edu</a>.
-    If you use this tool for your research, please cite the following papers, and the paper for any other scaling you use
-    (listed under <em>Scalings</em> above and below the formula in the calculator):
+    If you use this tool for your research, please cite the paper below. If you use another scaling, please also cite
+    its original paper (listed under <em>Scalings</em> above).
   </p>
   <ul>
     <li>E.&thinsp;M. Bursch <em>et&nbsp;al.</em> 2026, &ldquo;Improved <em>n</em>&nbsp;=&nbsp;1 empirical error field penetration threshold scaling with Ohmic and L-mode conventional tokamak plasma discharges,&rdquo; <em>Plasma Phys. Control. Fusion</em> <b>68</b> 105004 (<a href="https://doi.org/10.1088/1361-6587/aea7d6" target="_blank" rel="noopener">doi:10.1088/1361-6587/aea7d6</a>; <a href="https://arxiv.org/abs/2604.27317" target="_blank" rel="noopener">arXiv:2604.27317</a>)</li>
-    <li>N.&thinsp;C. Logan <em>et&nbsp;al.</em> 2020, &ldquo;Robustness of the tokamak error field correction tolerance scaling,&rdquo; <em>Plasma Phys. Control. Fusion</em> <b>62</b> 084001 (<a href="https://doi.org/10.1088/1361-6587/ab9a12" target="_blank" rel="noopener">doi:10.1088/1361-6587/ab9a12</a>)</li>
   </ul>
   <details>
     <summary>BibTeX</summary>
@@ -230,7 +238,6 @@
         <tr><td class="lbl">|I<sub>p</sub>| [MA]</td>
             <td><input type="number" id="in_Ip" step="any"></td></tr>
       </table>
-      <p id="op-ref" class="ps-note"></p>
       <div class="exp-buttons">
         <button onclick="saveInputs()">Save Inputs…</button>
         <button onclick="loadInputsDialog()">Load / Delete Saved…</button>
@@ -365,7 +372,6 @@
 
   <!-- ── Formula ───────────────────────────────────── -->
   <div id="formula-box"></div>
-  <p id="formula-ref" class="ps-note"></p>
 
   <!-- ── Inline plot view controls ─────────────────── -->
   <fieldset id="plot-controls" class="panel">
@@ -436,10 +442,8 @@
     <span><strong>Cite:</strong>
       E.&thinsp;M. Bursch <em>et&nbsp;al.</em> 2026,
       <em>PPCF</em> <b>68</b> 105004
-      (<a href="https://doi.org/10.1088/1361-6587/aea7d6" target="_blank" rel="noopener">doi</a>);
-      N.&thinsp;C. Logan <em>et&nbsp;al.</em> 2020,
-      <em>PPCF</em> <b>62</b> 084001
-      (<a href="https://doi.org/10.1088/1361-6587/ab9a12" target="_blank" rel="noopener">doi</a>)</span>
+      (<a href="https://doi.org/10.1088/1361-6587/aea7d6" target="_blank" rel="noopener">doi</a>).
+      If you use another scaling, please also cite its original paper.</span>
   </footer>
 </div><!-- /page-app -->
 
@@ -661,6 +665,6 @@
       <button onclick="document.getElementById('load-inputs-dialog').close()">Cancel</button>
     </div>
   </dialog>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>

@@ -609,31 +609,31 @@ function _showPlotImage(dataUrl) {
 // ─────────────────── Scalings ────────────────────────────
 
 // Published fits. Each exponent is [value, standard error]; a term the fit
-// does not use is [0, 0]. `n` is the toroidal mode number the fit applies to
-// and `ref` keys into REFERENCES. Terms (EXP_ORDER):
+// does not use is [0, 0]. `n` is the toroidal mode number the fit applies to.
+// Terms (EXP_ORDER):
 //   C = log10 coefficient, bnli = β_n/l_i (ITPA overlap fits),
 //   bn = β_N alone (ITER bases), ip = |I_p|, R = R_0, ne = n_e, BT = |B_T|.
 const Z = [0, 0];
 const BUILTIN_SCALINGS = {
   // Bursch et al 2026 PPCF 68 105004, Eqs. 8 (WLS) and 7 (OLS)
   "2026 O,L WLS": {
-    n: 1, ref: "bursch2026",
+    n: 1,
     C:[-4.26,0.09], bnli:[0.13,0.06], bn:Z, ip:[-1.01,0.07],
     R:[1.57,0.15],  ne:[0.56,0.08],   BT:[0.30,0.10],
   },
   "2026 O,L OLS": {
-    n: 1, ref: "bursch2026",
+    n: 1,
     C:[-4.31,0.09], bnli:[0.25,0.08], bn:Z, ip:[-0.97,0.08],
     R:[1.88,0.16],  ne:[0.77,0.08],   BT:[0.19,0.09],
   },
   // Logan et al 2020 PPCF 62 084001
   "2020 O,L,H WLS": {
-    n: 1, ref: "logan2020",
+    n: 1,
     C:[-3.62,0.04], bnli:[-0.19,0.05], bn:Z, ip:Z,
     R:[0.14,0.08],  ne:[0.53,0.06],    BT:[-0.95,0.07],
   },
   "2020 O,L WLS": {
-    n: 1, ref: "logan2020",
+    n: 1,
     C:[-3.46,0.05], bnli:[0.15,0.07], bn:Z, ip:Z,
     R:[0.20,0.07],  ne:[0.64,0.06],   BT:[-1.14,0.08],
   },
@@ -641,73 +641,49 @@ const BUILTIN_SCALINGS = {
   // Sec. 2.4.4.2: δ = A×10⁻⁴ n_e^αn B_T^αB R_0^αR β_N^αβ (n_e in 10¹⁹ m⁻³).
   // A is quoted without an uncertainty, so C = log10(A×10⁻⁴) is held fixed.
   "2017 ITER basis": {
-    n: 1, ref: "iter2025",
+    n: 1,
     C:[-4.3468,0], bnli:Z, bn:[-0.86,0.14], ip:Z,
     R:[0.81,0.24],  ne:[1.4,0.13],  BT:[-1.8,0.16],
   },
   "2010 ITER basis": {
-    n: 1, ref: "iter2025",
+    n: 1,
     C:[-4.1487,0], bnli:Z, bn:[-0.69,0.18], ip:Z,
     R:[0.93,0.31],  ne:[1.3,0.10],  BT:[-2.0,0.11],
   },
   // n = 2: Logan et al 2020 NF 60 086010, Table 1 (weighted least squares).
   // "-C" excludes the COMPASS data; that fit has no size term (α_R = 0).
   "2020 n=2 O,L WLS": {
-    n: 2, ref: "logan2020n2",
+    n: 2,
     C:[-3.36,0.06], bnli:[0.36,0.11], bn:Z, ip:Z,
     R:[1.46,0.09],  ne:[1.07,0.09],   BT:[-1.52,0.20],
   },
   "2020 n=2 O,L,-C WLS": {
-    n: 2, ref: "logan2020n2",
+    n: 2,
     C:[-2.98,0.05], bnli:[0.41,0.08], bn:Z, ip:Z,
     R:Z,            ne:[0.93,0.08],   BT:[-1.28,0.15],
   },
 };
 const BUILTIN_ORDER = Object.keys(BUILTIN_SCALINGS);
 
-const REFERENCES = {
-  bursch2026: {
-    text: "E.M. Bursch et al 2026 Plasma Phys. Control. Fusion 68 105004",
-    doi: "10.1088/1361-6587/aea7d6",
-  },
-  logan2020: {
-    text: "N.C. Logan et al 2020 Plasma Phys. Control. Fusion 62 084001",
-    doi: "10.1088/1361-6587/ab9a12",
-  },
-  logan2020n2: {
-    text: "N.C. Logan et al 2020 Nucl. Fusion 60 086010, Table 1",
-    doi: "10.1088/1741-4326/ab94f8",
-  },
-  iter2025: {
-    text: "J.-K. Park et al ITER EF physics basis, as published in "
-        + "I. Bandyopadhyay et al 2025 Nucl. Fusion 65 103001, Sec. 2.4.4.2",
-    doi: "10.1088/1741-4326/ade7a0",
-  },
-};
-
 // ─────────────────── Operating points ────────────────────
 // n_e [10¹⁹ m⁻³], B_T [T], R_0 [m], I_p [MA]. The first entry is the default.
-// SPARC n_e is line averaged; the ARC n_e is the q = 2 value that Leuthold et al
-// put into the threshold scaling.
+// ITER:  Bursch et al 2026 PPCF 68 105004.
+// SPARC: Logan et al 2026 NF 66 066003, Table 1 (line-averaged n_e);
+//        I_p from Hillesheim et al 2026 JPP 92 E69, Table 2.
+// ARC:   n_e (at q = 2), β_N, l_i from Leuthold et al 2026 JPP 92 E49, Sec. 5.1;
+//        R_0, B_T, I_p from Hillesheim et al 2026 JPP 92 E69, Table 2.
 const OPERATING_POINTS = {
   "ITER Baseline": {
     label: "ITER", n_e:9.8, B_T:5.3, beta_n:1.8, l_i:1.0, R_0:6.2, I_p:14.9,
-    sources: [["E.M. Bursch et al 2026 Plasma Phys. Control. Fusion 68 105004", "10.1088/1361-6587/aea7d6"]],
   },
   "SPARC L-mode": {
     label: "SPARC-L", n_e:17.3, B_T:12.16, beta_n:0.17, l_i:0.74, R_0:1.85, I_p:8.7,
-    sources: [["N.C. Logan et al 2026 Nucl. Fusion 66 066003, Table 1", "10.1088/1741-4326/ae6086"],
-              ["I_p: J.C. Hillesheim et al 2026 J. Plasma Phys. 92 E69, Table 2", "10.1017/S0022377826101706"]],
   },
   "SPARC H-mode": {
     label: "SPARC-H", n_e:28.8, B_T:12.16, beta_n:0.98, l_i:0.72, R_0:1.85, I_p:8.7,
-    sources: [["N.C. Logan et al 2026 Nucl. Fusion 66 066003, Table 1", "10.1088/1741-4326/ae6086"],
-              ["I_p: J.C. Hillesheim et al 2026 J. Plasma Phys. 92 E69, Table 2", "10.1017/S0022377826101706"]],
   },
   "ARC V3A": {
     label: "ARC", n_e:23, B_T:11.4, beta_n:1.65, l_i:1.19, R_0:4.62, I_p:12.0,
-    sources: [["n_e (at q = 2), β_N, l_i: N. Leuthold et al 2026 J. Plasma Phys. 92 E49, Sec. 5.1", "10.1017/S0022377826101421"],
-              ["R_0, B_T, I_p: J.C. Hillesheim et al 2026 J. Plasma Phys. 92 E69, Table 2", "10.1017/S0022377826101706"]],
   },
 };
 
@@ -732,7 +708,6 @@ function normalizeScaling(p) {
 let SCALINGS = JSON.parse(JSON.stringify(BUILTIN_SCALINGS));
 for (const k of Object.keys(SCALINGS)) SCALINGS[k] = normalizeScaling(SCALINGS[k]);
 SCALINGS["Custom"] = JSON.parse(JSON.stringify(SCALINGS["2026 O,L WLS"]));
-delete SCALINGS["Custom"].ref;
 
 // ─────────────────── Custom scaling variables ────────────
 // User-added factors x^(α±σ) that multiply into δ on top of the fixed 6-term
@@ -1173,22 +1148,6 @@ function renderFormula() {
   const el = $("formula-box");
   try { katex.render(formulaLatex(currentScaling()), el, { displayMode:true, throwOnError:false }); }
   catch(e) { el.textContent = "(formula render error)"; }
-  renderFormulaRef();
-}
-
-// Source line under the formula for the selected built-in fit.
-function renderFormulaRef() {
-  const el = $("formula-ref");
-  if (!el) return;
-  const b = BUILTIN_SCALINGS[currentScaling()];
-  const ref = b && REFERENCES[b.ref];
-  if (!ref) { el.innerHTML = ""; return; }
-  const notes = [];
-  if (b.n === 2) notes.push("n = 2 threshold");
-  if (b.C[1] === 0) notes.push("coefficient has no quoted uncertainty and is held fixed");
-  el.innerHTML = `Source: ${escHtml(ref.text)}, `
-    + `<a href="https://doi.org/${ref.doi}" target="_blank" rel="noopener">doi:${ref.doi}</a>`
-    + (notes.length ? ` &middot; ${escHtml(notes.join("; "))}` : "");
 }
 
 // ─────────────────── Exponent editor events ──────────────
@@ -1250,21 +1209,12 @@ function fillInputs(p) {
 function onOpSelected() {
   const p = getOperatingPoint($("sel_op").value);
   if (p) fillInputs(p);
-  renderOpRef();
 }
 function onInputEdited() {
   const p = getOperatingPoint($("sel_op").value);
   // Do not leave e.g. "ITER" on a point that is no longer ITER.
   if (p && $("in_label").value === (p.label ?? "")) $("in_label").value = "";
   $("sel_op").value = "Custom";
-  renderOpRef();
-}
-// Source line under the inputs for the selected built-in point.
-function renderOpRef() {
-  const name = $("sel_op").value;
-  const p = Object.hasOwn(OPERATING_POINTS, name) ? OPERATING_POINTS[name] : null;
-  $("op-ref").innerHTML = !p ? "" : "Source: " + p.sources.map(([text, doi]) =>
-    `${escHtml(text)}, <a href="https://doi.org/${doi}" target="_blank" rel="noopener">doi:${doi}</a>`).join("; ");
 }
 
 // ─────────────────── Overplot rendering ──────────────────
@@ -2010,7 +1960,6 @@ function saveInputs() {
   putSavedInputs(saved);
   refreshOpDropdown();
   $("sel_op").value = n;
-  renderOpRef();
   alert(`Input set "${n}" saved.`);
 }
 
@@ -2042,7 +1991,6 @@ function doLoadSavedInputs() {
 
   fillInputs(p);
   $("sel_op").value = Object.hasOwn(OPERATING_POINTS, name) ? "Custom" : name;
-  renderOpRef();
 
   $("load-inputs-dialog").close();
 }
@@ -2056,7 +2004,6 @@ function doDeleteSavedInputs() {
   delete saved[name];
   putSavedInputs(saved);
   refreshOpDropdown();
-  renderOpRef();
   for (const opt of list.options) {
     if (opt.value === name) { opt.remove(); break; }
   }

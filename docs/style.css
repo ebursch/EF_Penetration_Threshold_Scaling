@@ -580,9 +580,6 @@ dialog h4 { margin: 14px 0 6px; font-size: 0.92rem; color: var(--muted); }
   .panel, .exp-panel { flex: 1 1 100%; min-width: 0; }
 }
 
-/* Source line under the scaling formula */
-#formula-ref { text-align: center; margin: -4px 0 10px; }
-
 /* ── Dropdowns ──────────────────────────────────────────
    Native select arrows render inconsistently once the box is restyled
    (chunky glyph in Chrome/Linux, misaligned in Safari). Draw a thin SVG
