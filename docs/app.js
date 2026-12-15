@@ -685,6 +685,32 @@ const REFERENCES = {
   },
 };
 
+// ─────────────────── Operating points ────────────────────
+// n_e [10¹⁹ m⁻³], B_T [T], R_0 [m], I_p [MA]. The first entry is the default.
+// SPARC n_e is line averaged; the ARC n_e is the q = 2 value that Leuthold et al
+// put into the threshold scaling.
+const OPERATING_POINTS = {
+  "ITER Baseline": {
+    label: "ITER", n_e:9.8, B_T:5.3, beta_n:1.8, l_i:1.0, R_0:6.2, I_p:14.9,
+    sources: [["E.M. Bursch et al 2026 Plasma Phys. Control. Fusion 68 105004", "10.1088/1361-6587/aea7d6"]],
+  },
+  "SPARC L-mode": {
+    label: "SPARC-L", n_e:17.3, B_T:12.16, beta_n:0.17, l_i:0.74, R_0:1.85, I_p:8.7,
+    sources: [["N.C. Logan et al 2026 Nucl. Fusion 66 066003, Table 1", "10.1088/1741-4326/ae6086"],
+              ["I_p: J.C. Hillesheim et al 2026 J. Plasma Phys. 92 E69, Table 2", "10.1017/S0022377826101706"]],
+  },
+  "SPARC H-mode": {
+    label: "SPARC-H", n_e:28.8, B_T:12.16, beta_n:0.98, l_i:0.72, R_0:1.85, I_p:8.7,
+    sources: [["N.C. Logan et al 2026 Nucl. Fusion 66 066003, Table 1", "10.1088/1741-4326/ae6086"],
+              ["I_p: J.C. Hillesheim et al 2026 J. Plasma Phys. 92 E69, Table 2", "10.1017/S0022377826101706"]],
+  },
+  "ARC V3A": {
+    label: "ARC", n_e:23, B_T:11.4, beta_n:1.65, l_i:1.19, R_0:4.62, I_p:12.0,
+    sources: [["n_e (at q = 2), β_N, l_i: N. Leuthold et al 2026 J. Plasma Phys. 92 E49, Sec. 5.1", "10.1017/S0022377826101421"],
+              ["R_0, B_T, I_p: J.C. Hillesheim et al 2026 J. Plasma Phys. 92 E69, Table 2", "10.1017/S0022377826101706"]],
+  },
+};
+
 const EXP_ORDER = ["C","bnli","bn","ip","R","ne","BT"];
 const EXP_IDS   = {
   C:["ex_C_v","ex_C_u"], bnli:["ex_bnli_v","ex_bnli_u"], bn:["ex_bn_v","ex_bn_u"],
@@ -1191,21 +1217,55 @@ function toggleMode() {
   document.querySelectorAll("#input-box input").forEach(el => el.disabled = !single);
   $("btn_calc").disabled = !single;
   $("btn_csv").disabled  = single;
-  document.querySelectorAll(".preset-btn").forEach(el => el.disabled = !single);
+  $("sel_op").disabled   = !single;
 }
 
-// ─────────────────── Presets ─────────────────────────────
+// ─────────────────── Operating point menu ────────────────
+// Works like the scaling menu: built-in points, then saved input sets, then
+// "Custom", which is selected as soon as any plasma parameter is edited.
 
-function fillInputs(label,ne,BT,bn,li,R0,Ip) {
-  document.querySelector('input[name="mode"][value="single"]').checked = true;
-  toggleMode();
-  $("in_label").value = label;
-  $("in_ne").value = ne; $("in_BT").value = BT; $("in_bn").value = bn;
-  $("in_li").value = li; $("in_R0").value = R0; $("in_Ip").value = Ip;
+const INPUT_IDS = { n_e:"in_ne", B_T:"in_BT", beta_n:"in_bn", l_i:"in_li", R_0:"in_R0", I_p:"in_Ip" };
+
+function getOperatingPoint(name) {
+  return Object.hasOwn(OPERATING_POINTS, name) ? OPERATING_POINTS[name] : getSavedInputs()[name];
 }
-function fillITER()    { fillInputs("ITER",    9.8,  5.3,  1.8,  1.0,  6.2,  14.9); }
-function fillSPARC_L() { fillInputs("SPARC-L", 17.3, 12.16,0.17, 0.74, 1.85, 8.7);  }
-function fillSPARC_H() { fillInputs("SPARC-H", 28.8, 12.16,0.98, 0.72, 1.85, 8.7);  }
+function refreshOpDropdown() {
+  const sel = $("sel_op"), prev = sel.value;
+  const saved = Object.keys(getSavedInputs())
+    .filter(n => n !== "Custom" && !Object.hasOwn(OPERATING_POINTS, n)).sort();
+  sel.innerHTML = "";
+  for (const [label, names] of [["Published", Object.keys(OPERATING_POINTS)], ["Saved", saved], ["Edited", ["Custom"]]]) {
+    if (!names.length) continue;
+    const g = document.createElement("optgroup");
+    g.label = label;
+    for (const n of names) g.appendChild(new Option(n, n));
+    sel.appendChild(g);
+  }
+  if (prev) sel.value = [...sel.options].some(o => o.value === prev) ? prev : "Custom";
+}
+function fillInputs(p) {
+  $("in_label").value = p.label ?? "";
+  for (const [key, id] of Object.entries(INPUT_IDS)) $(id).value = p[key] ?? "";
+}
+function onOpSelected() {
+  const p = getOperatingPoint($("sel_op").value);
+  if (p) fillInputs(p);
+  renderOpRef();
+}
+function onInputEdited() {
+  const p = getOperatingPoint($("sel_op").value);
+  // Do not leave e.g. "ITER" on a point that is no longer ITER.
+  if (p && $("in_label").value === (p.label ?? "")) $("in_label").value = "";
+  $("sel_op").value = "Custom";
+  renderOpRef();
+}
+// Source line under the inputs for the selected built-in point.
+function renderOpRef() {
+  const name = $("sel_op").value;
+  const p = Object.hasOwn(OPERATING_POINTS, name) ? OPERATING_POINTS[name] : null;
+  $("op-ref").innerHTML = !p ? "" : "Source: " + p.sources.map(([text, doi]) =>
+    `${escHtml(text)}, <a href="https://doi.org/${doi}" target="_blank" rel="noopener">doi:${doi}</a>`).join("; ");
+}
 
 // ─────────────────── Overplot rendering ──────────────────
 
@@ -1941,11 +2001,16 @@ function saveInputs() {
   if (!name || !name.trim()) return;
   const n = name.trim();
 
+  if (n === "Custom" || Object.hasOwn(OPERATING_POINTS, n)) { alert(`"${n}" is a reserved name.`); return; }
+
   const saved = getSavedInputs();
   if (saved[n] && !confirm(`Overwrite existing "${n}"?`)) return;
 
   saved[n] = { label, n_e:ne, B_T:BT, beta_n:bn, l_i:li, R_0:R0, I_p:Ip };
   putSavedInputs(saved);
+  refreshOpDropdown();
+  $("sel_op").value = n;
+  renderOpRef();
   alert(`Input set "${n}" saved.`);
 }
 
@@ -1975,13 +2040,9 @@ function doLoadSavedInputs() {
   document.querySelector('input[name="mode"][value="single"]').checked = true;
   toggleMode();
 
-  $("in_label").value = p.label || "";
-  $("in_ne").value    = p.n_e   || "";
-  $("in_BT").value    = p.B_T   || "";
-  $("in_bn").value    = p.beta_n|| "";
-  $("in_li").value    = p.l_i   || "";
-  $("in_R0").value    = p.R_0   || "";
-  $("in_Ip").value    = p.I_p   || "";
+  fillInputs(p);
+  $("sel_op").value = Object.hasOwn(OPERATING_POINTS, name) ? "Custom" : name;
+  renderOpRef();
 
   $("load-inputs-dialog").close();
 }
@@ -1994,6 +2055,8 @@ function doDeleteSavedInputs() {
   const saved = getSavedInputs();
   delete saved[name];
   putSavedInputs(saved);
+  refreshOpDropdown();
+  renderOpRef();
   for (const opt of list.options) {
     if (opt.value === name) { opt.remove(); break; }
   }
@@ -2012,6 +2075,9 @@ function doDeleteSavedInputs() {
   writeExponents(SCALINGS[currentScaling()]);
   _updatingExp = false;
   setExtraVarsFromScaling(SCALINGS[currentScaling()]);
+  for (const id of Object.values(INPUT_IDS)) $(id).addEventListener("input", onInputEdited);
+  refreshOpDropdown();
+  onOpSelected();
   toggleMode();
   _writeInlinePlotControls();
   const waitKatex = setInterval(() => {

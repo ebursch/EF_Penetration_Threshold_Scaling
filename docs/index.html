@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Error Field Penetration Threshold Calculator</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=21" />
+  <link rel="stylesheet" href="style.css?v=22" />
   <link rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer
@@ -68,8 +68,9 @@
 
   <h3>Single-Point Mode</h3>
   <p>
-    Enter the six plasma parameters manually, pick a scaling &amp; distribution,
-    then click <strong>Calculate</strong>. Each calculation is added to the plot so
+    Pick an <strong>Operating point</strong> (ITER baseline, SPARC L-mode or H-mode, or ARC V3A; the source
+    is listed under the inputs) or enter the six plasma parameters manually, which switches the menu to
+    <strong>Custom</strong>. Then pick a scaling &amp; distribution and click <strong>Calculate</strong>. Each calculation is added to the plot so
     you can <strong>overplot multiple cases</strong> (e.g.&nbsp;ITER vs.&nbsp;SPARC).
     Click <strong>Clear Plots</strong> to reset.
   </p>
@@ -229,6 +230,7 @@
         <tr><td class="lbl">|I<sub>p</sub>| [MA]</td>
             <td><input type="number" id="in_Ip" step="any"></td></tr>
       </table>
+      <p id="op-ref" class="ps-note"></p>
       <div class="exp-buttons">
         <button onclick="saveInputs()">Save Inputs…</button>
         <button onclick="loadInputsDialog()">Load / Delete Saved…</button>
@@ -298,6 +300,9 @@
           <option value="2">n = 2</option>
         </select>
       </label>
+      <label>Operating point
+        <select id="sel_op" onchange="onOpSelected()"></select>
+      </label>
       <label>Scaling
         <select id="sel_scaling" onchange="onScalingSelected()"></select>
       </label>
@@ -353,9 +358,6 @@
       Load CSV &amp; Calculate Batch</button>
     <input type="file" id="csv_file" accept=".csv" style="display:none"
            onchange="loadCSV(this)">
-    <button class="preset-btn" id="pb1" onclick="fillITER()">ITER Baseline</button>
-    <button class="preset-btn" id="pb2" onclick="fillSPARC_L()">SPARC L-mode</button>
-    <button class="preset-btn" id="pb3" onclick="fillSPARC_H()">SPARC H-mode</button>
     <button onclick="clearOverplots()">Clear Plots</button>
     <button onclick="savePlotData()">Save Plot Data (CSV)</button>
     <button onclick="openPlotSettings()">Plot Settings ⚙</button>
@@ -659,6 +661,6 @@
       <button onclick="document.getElementById('load-inputs-dialog').close()">Cancel</button>
     </div>
   </dialog>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
