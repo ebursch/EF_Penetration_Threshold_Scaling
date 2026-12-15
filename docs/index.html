@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Error Field Penetration Threshold Calculator</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=23" />
+  <link rel="stylesheet" href="style.css?v=24" />
   <link rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer
@@ -78,8 +78,8 @@
   <h3>Single-Point Mode</h3>
   <p>
     Pick an <strong>Operating point</strong> (ITER baseline, SPARC L-mode or H-mode, or ARC V3A)
-    or enter the six plasma parameters manually, which switches the menu to
-    <strong>Custom</strong>. Then pick a scaling &amp; distribution and click <strong>Calculate</strong>. Each calculation is added to the plot so
+    or enter the six plasma parameters manually under <strong>Advanced Settings</strong>,
+    which switches the menu to <strong>Custom</strong>. Then pick a scaling &amp; distribution and click <strong>Calculate</strong>. Each calculation is added to the plot so
     you can <strong>overplot multiple cases</strong> (e.g.&nbsp;ITER vs.&nbsp;SPARC).
     Click <strong>Clear Plots</strong> to reset.
   </p>
@@ -120,7 +120,7 @@
 
   <h3>Exponent Editor</h3>
   <p>
-    The right-hand panel shows the scaling exponents for the selected scaling.
+    Open <strong>Advanced Settings</strong> to see the scaling exponents for the selected scaling.
     Editing any value automatically switches to <strong>Custom</strong> mode.
     You can <strong>save</strong> custom scalings (stored in your browser) and
     <strong>load / delete</strong> them later.
@@ -218,6 +218,71 @@
                   onchange="toggleMode()"> Batch (CSV Upload)</label>
   </fieldset>
 
+  <!-- ── Settings ──────────────────────────────────── -->
+  <fieldset class="panel">
+    <legend>Settings</legend>
+    <div class="settings-row">
+      <label>Toroidal mode
+        <select id="sel_n" onchange="onNSelected()">
+          <option value="1" selected>n = 1</option>
+          <option value="2">n = 2</option>
+        </select>
+      </label>
+      <label>Operating point
+        <select id="sel_op" onchange="onOpSelected()"></select>
+      </label>
+      <label>Scaling
+        <select id="sel_scaling" onchange="onScalingSelected()"></select>
+      </label>
+      <label>MC distribution
+        <select id="sel_dist">
+          <option value="normal">normal</option>
+          <option value="flat">flat (uniform ±1σ)</option>
+          <option value="normal truncated">normal truncated (±1.5σ)</option>
+        </select>
+      </label>
+      <label>MC samples
+        <input type="number" id="in_nsample" value="1000000" min="1000" max="5000000" step="1000">
+      </label>
+    </div>
+    <div class="settings-row">
+      <label class="inline">
+        <input type="checkbox" id="in_overlap_enabled" onchange="rerenderLast()">
+        Overlap δ
+      </label>
+      <label class="inline">value
+        <input type="number" id="in_overlap_value" step="any" placeholder="e.g. 2e-4"
+               style="width:9em" oninput="rerenderLast()">
+      </label>
+      <label class="inline">label
+        <input type="text" id="in_overlap_label" value="Dominant mode overlap"
+               style="width:14em" oninput="rerenderLast()">
+      </label>
+    </div>
+    <div class="settings-row">
+      <span class="row-title">Bounds</span>
+      <label class="inline"><input type="radio" name="bound_mode" value="quartile" checked
+                    onchange="onBoundModeChange()"> 25/75 %</label>
+      <label class="inline"><input type="radio" name="bound_mode" value="sigma"
+                    onchange="onBoundModeChange()"> ≈±1σ</label>
+      <label class="inline"><input type="radio" name="bound_mode" value="cdf"
+                    onchange="onBoundModeChange()"> custom CDF</label>
+      <label class="inline">lower
+        <input type="number" id="in_lower_pct" value="25" step="any" min="0" max="100"
+               style="width:5em"> %
+      </label>
+      <label class="inline">upper
+        <input type="number" id="in_upper_pct" value="75" step="any" min="0" max="100"
+               style="width:5em"> %
+      </label>
+      <span class="hint">recalculate to apply</span>
+    </div>
+  </fieldset>
+
+  <!-- ── Advanced settings (collapsed by default) ──── -->
+  <details id="advanced-settings">
+  <summary>Advanced Settings</summary>
+
   <!-- ── Top row: inputs + exponent editor ─────────── -->
   <div class="top-row">
     <fieldset id="input-box" class="panel">
@@ -296,67 +361,7 @@
       uses that column's per-row value; otherwise the <em>Value</em> here is used.
     </p>
   </fieldset>
-
-  <!-- ── Settings ──────────────────────────────────── -->
-  <fieldset class="panel">
-    <legend>Settings</legend>
-    <div class="settings-row">
-      <label>Toroidal mode
-        <select id="sel_n" onchange="onNSelected()">
-          <option value="1" selected>n = 1</option>
-          <option value="2">n = 2</option>
-        </select>
-      </label>
-      <label>Operating point
-        <select id="sel_op" onchange="onOpSelected()"></select>
-      </label>
-      <label>Scaling
-        <select id="sel_scaling" onchange="onScalingSelected()"></select>
-      </label>
-      <label>MC distribution
-        <select id="sel_dist">
-          <option value="normal">normal</option>
-          <option value="flat">flat (uniform ±1σ)</option>
-          <option value="normal truncated">normal truncated (±1.5σ)</option>
-        </select>
-      </label>
-      <label>MC samples
-        <input type="number" id="in_nsample" value="1000000" min="1000" max="5000000" step="1000">
-      </label>
-    </div>
-    <div class="settings-row">
-      <label class="inline">
-        <input type="checkbox" id="in_overlap_enabled" onchange="rerenderLast()">
-        Overlap δ
-      </label>
-      <label class="inline">value
-        <input type="number" id="in_overlap_value" step="any" placeholder="e.g. 2e-4"
-               style="width:9em" oninput="rerenderLast()">
-      </label>
-      <label class="inline">label
-        <input type="text" id="in_overlap_label" value="Dominant mode overlap"
-               style="width:14em" oninput="rerenderLast()">
-      </label>
-    </div>
-    <div class="settings-row">
-      <span class="row-title">Bounds</span>
-      <label class="inline"><input type="radio" name="bound_mode" value="quartile" checked
-                    onchange="onBoundModeChange()"> 25/75 %</label>
-      <label class="inline"><input type="radio" name="bound_mode" value="sigma"
-                    onchange="onBoundModeChange()"> ≈±1σ</label>
-      <label class="inline"><input type="radio" name="bound_mode" value="cdf"
-                    onchange="onBoundModeChange()"> custom CDF</label>
-      <label class="inline">lower
-        <input type="number" id="in_lower_pct" value="25" step="any" min="0" max="100"
-               style="width:5em"> %
-      </label>
-      <label class="inline">upper
-        <input type="number" id="in_upper_pct" value="75" step="any" min="0" max="100"
-               style="width:5em"> %
-      </label>
-      <span class="hint">recalculate to apply</span>
-    </div>
-  </fieldset>
+  </details>
 
   <!-- ── Action buttons ────────────────────────────── -->
   <div class="btn-row">
@@ -665,6 +670,6 @@
       <button onclick="document.getElementById('load-inputs-dialog').close()">Cancel</button>
     </div>
   </dialog>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

@@ -1164,12 +1164,17 @@ function onExpChanged() {
 }
 function onScalingSelected() {
   const name = currentScaling();
-  if (name !== "Custom") { _updatingExp = true; writeExponents(SCALINGS[name]); _updatingExp = false; }
+  if (name === "Custom") openAdvanced();   // show the exponents to edit
+  else { _updatingExp = true; writeExponents(SCALINGS[name]); _updatingExp = false; }
   setExtraVarsFromScaling(SCALINGS[name]);
   renderFormula();
 }
 
 // ─────────────────── Mode toggle ─────────────────────────
+
+// The inputs, exponents, and custom variables sit in a collapsed section; open
+// it whenever the user has to see or fix something there.
+function openAdvanced() { $("advanced-settings").open = true; }
 
 function toggleMode() {
   const single = mode() === "single";
@@ -1209,6 +1214,7 @@ function fillInputs(p) {
 function onOpSelected() {
   const p = getOperatingPoint($("sel_op").value);
   if (p) fillInputs(p);
+  else openAdvanced();   // "Custom": show the inputs to edit
 }
 function onInputEdited() {
   const p = getOperatingPoint($("sel_op").value);
@@ -1316,8 +1322,8 @@ function readSingleInputs() {
   const li = parseFloat($("in_li").value);
   const R0 = parseFloat($("in_R0").value);
   const Ip = parseFloat($("in_Ip").value);
-  if ([ne,BT,bn,li,R0,Ip].some(isNaN)) { alert("Invalid numerical input."); return null; }
-  if (li === 0) { alert("l_i must be non-zero."); return null; }
+  if ([ne,BT,bn,li,R0,Ip].some(isNaN)) { openAdvanced(); alert("Invalid numerical input."); return null; }
+  if (li === 0) { openAdvanced(); alert("l_i must be non-zero."); return null; }
   return { n_e:ne, B_T:Math.abs(BT), beta_n:bn, l_i:li, R_0:R0, I_p:Math.abs(Ip) };
 }
 
@@ -1331,7 +1337,7 @@ function calcSingle() {
   const boundCfg  = currentBoundConfig();
 
   const extraRead = readExtraVarsForCalc();
-  if (extraRead.error) { alert(extraRead.error); return; }
+  if (extraRead.error) { openAdvanced(); alert(extraRead.error); return; }
   const extraVars = extraRead.vars;
 
   let res;
