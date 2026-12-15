@@ -44,16 +44,16 @@ If you use this tool, please cite:
   *Plasma Phys. Control. Fusion* **68** 105004,
   [doi:10.1088/1361-6587/aea7d6](https://doi.org/10.1088/1361-6587/aea7d6)
   ([arXiv:2604.27317](https://arxiv.org/abs/2604.27317)).
-- N. C. Logan *et al.* 2020, "Robustness of the tokamak error field correction tolerance
+
+If you use another scaling, please also cite its original paper:
+
+- 2020 n = 1 scalings: N. C. Logan *et al.* 2020, "Robustness of the tokamak error field correction tolerance
   scaling", *Plasma Phys. Control. Fusion* **62** 084001,
   [doi:10.1088/1361-6587/ab9a12](https://doi.org/10.1088/1361-6587/ab9a12).
-
-If you use the ITER-basis or n = 2 scalings, also cite:
-
-- I. Bandyopadhyay *et al.* 2025, "MHD, disruptions and control physics: Chapter 4 of the special
+- 2017 / 2010 ITER basis: I. Bandyopadhyay *et al.* 2025, "MHD, disruptions and control physics: Chapter 4 of the special
   issue: on the path to tokamak burning plasma operation", *Nucl. Fusion* **65** 103001,
   [doi:10.1088/1741-4326/ade7a0](https://doi.org/10.1088/1741-4326/ade7a0).
-- N. C. Logan *et al.* 2020, "Empirical scaling of the n = 2 error field penetration threshold
+- 2020 n = 2 scalings: N. C. Logan *et al.* 2020, "Empirical scaling of the n = 2 error field penetration threshold
   in tokamaks", *Nucl. Fusion* **60** 086010,
   [doi:10.1088/1741-4326/ab94f8](https://doi.org/10.1088/1741-4326/ab94f8).
 
